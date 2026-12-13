@@ -1,0 +1,47 @@
+#allrecords .t-descr a:focus-visible,#allrecords .t-sociallinks a:focus-visible,#allrecords .ya-share2__link:focus-visible{outline-offset:2px}
+.t-text{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:400;color:#000000}
+.t-text_xs{font-size:13px;line-height:1.55}
+.t-text_md{font-size:18px;line-height:1.55}
+.t-name{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:500;color:#000000}
+.t-name_xs{font-size:14px;line-height:1.35}
+.t-name_md{font-size:18px;line-height:1.35}
+.t-name_lg{font-size:20px;line-height:1.35}
+.t-name_xl{font-size:22px;line-height:1.35}
+.t-heading{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:500;color:#000000}
+.t-heading_lg{font-size:30px;line-height:1.17}
+.t-title{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:500;color:#000000}
+.t-title_xxs{font-size:36px;line-height:1.23}
+.t-title_xs{font-size:42px;line-height:1.23}
+.t-descr{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:400;color:#000000}
+.t-descr_xxs{font-size:12px;line-height:1.55}
+.t-descr_xs{font-size:14px;line-height:1.55}
+.t-descr_sm{font-size:16px;line-height:1.55}
+.t-uptitle{font-family:'ManropePlayfairDisplay',Arial,sans-serif;font-weight:500;color:#000000;letter-spacing:2.5px}
+.t-uptitle_sm{font-size:12px}
+@media screen and (max-width:1200px) { .t-text_xs{font-size:12px} }
+@media screen and (max-width:1200px) { .t-text_md{font-size:16px} }
+@media screen and (max-width:1200px) { .t-descr_xxs{font-size:10px} }
+@media screen and (max-width:1200px) { .t-descr_xs{font-size:12px} }
+@media screen and (max-width:1200px) { .t-descr_sm{font-size:14px} }
+@media screen and (max-width:1200px) { .t-title_xxs{font-size:32px} }
+@media screen and (max-width:1200px) { .t-title_xs{font-size:38px} }
+@media screen and (max-width:1200px) { .t-name_xs{font-size:12px} }
+@media screen and (max-width:1200px) { .t-name_md{font-size:16px} }
+@media screen and (max-width:1200px) { .t-name_lg{font-size:18px} }
+@media screen and (max-width:1200px) { .t-name_xl{font-size:20px} }
+@media screen and (max-width:1200px) { .t-heading_lg{font-size:28px} }
+@media screen and (max-width:640px) { .t-text_xs{font-size:10px;line-height:1.45} }
+@media screen and (max-width:640px) { .t-text_md{font-size:14px;line-height:1.45} }
+@media screen and (max-width:640px) { .t-descr_xs{font-size:10px;line-height:1.45} }
+@media screen and (max-width:640px) { .t-descr_sm{font-size:12px;line-height:1.45} }
+@media screen and (max-width:640px) { .t-uptitle_sm{font-size:8px} }
+@media screen and (max-width:640px) { .t-title_xxs{font-size:28px} }
+@media screen and (max-width:640px) { .t-title_xs{font-size:30px} }
+@media screen and (max-width:640px) { .t-name_xs{font-size:10px} }
+@media screen and (max-width:640px) { .t-name_md{font-size:14px} }
+@media screen and (max-width:640px) { .t-name_lg{font-size:16px} }
+@media screen and (max-width:640px) { .t-name_xl{font-size:18px} }
+@media screen and (max-width:640px) { .t-heading_lg{font-size:24px} }
+.t-feed__post-popup__date.t-uptitle{letter-spacing:1.5px}
+@media screen and (min-width:980px) { .t-title.t-animate{transition-duration:1.2s} }
+@media screen and (min-width:980px) { .t-descr.t-animate,.t-subtitle.t-animate,.t-text.t-animate,.t-uptitle.t-animate{transition-duration:.7s} }

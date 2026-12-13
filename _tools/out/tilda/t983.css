@@ -1,0 +1,49 @@
+.t983 .t-section__bottomwrapper{margin-top:105px}
+.t983__card-wrapper{height:0}
+.t983__card-wrapper.t983__card-wrapper_16-9{padding-bottom:56%}
+.t983__card-wrapper.t983__card-wrapper_4-3{padding-bottom:75%}
+.t983__card-wrapper.t983__card-wrapper_3-2{padding-bottom:66%}
+.t983__card-wrapper.t983__card-wrapper_1-1{padding-bottom:100%}
+.t983__card-wrapper.t983__card-wrapper_2-3{padding-bottom:150%}
+.t983__card-wrapper.t983__card-wrapper_3-4{padding-bottom:133%}
+.t983__card-wrapper.t983__card-wrapper_9-16{padding-bottom:177%}
+.t983__scroll-icon-wrapper{display:none}
+.t983__card{position:relative;overflow:hidden}
+.t983__card-image{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0}
+.t983__card-overlay{content:'';position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5)}
+.t983__row:not(:first-child){margin-top:40px}
+.t983__row::after{content:'';display:block;height:0;clear:both}
+.t983__card-content{width:100%;padding:30px 30px 40px;box-sizing:border-box}
+.t983__card-content.t983__card-content_bottom{position:absolute;top:0;bottom:0}
+.t983__card-block_show{-webkit-transform:translateY(0);transform:translateY(0)}
+.t983__card-block_hover{transition:-webkit-transform 0.3s ease;transition:transform 0.3s ease;transition:transform 0.3s ease,-webkit-transform 0.3s ease}
+.t983 .t-card__title{padding-bottom:25px;color:#fff}
+.t983__card-title_bottom{padding-bottom:0}
+.t983 .t-card__descr{padding-top:25px;padding-bottom:10px;color:#fff}
+.t983__card-line{position:relative;width:100%;height:1px;background-color:#fff}
+.t983 .t983__card:hover .t983__card-hide,.t983 .t-card__col.t-focusable .t983__card .t983__card-hide,.t983 .t-card__col_btnfocusable .t983__card .t983__card-hide{opacity:1}
+.t983__btn-container{width:100%;margin-top:10px}
+.t983__btn-container.t983__btn-container_topmargin{margin-top:20px}
+.t983 .t-card__btn-wrapper{display:inline-block}
+.t983 .t-card__btntext-wrapper{display:inline-block}
+.t983__card-overlay_hover{opacity:0}
+@media screen and (min-width:960px) { .t983 .t983__card:hover .t983__card-block_hover,.t983 .t-card__col.t-focusable .t983__card .t983__card-block_hover,.t983 .t-card__col_btnfocusable .t983__card .t983__card-block_hover{-webkit-transform:translateY(0)!important;transform:translateY(0)!important} }
+@media screen and (min-width:640px) { .t983__card-block_hover .t983__card-hide{opacity:0;transition:opacity 0.3s ease} }
+@media screen and (max-width:960px) { .t983 .t-section__bottomwrapper{margin-top:45px} }
+@media screen and (max-width:960px) { .t983__col{height:auto!important;margin-bottom:20px} }
+@media screen and (max-width:960px) { .t983__card-content{padding-bottom:30px} }
+@media screen and (max-width:960px) { .t983__card-content.t983__card-content_bottom{position:static} }
+@media screen and (max-width:960px) { .t983 .t-card__title{padding-bottom:15px} }
+@media screen and (max-width:960px) { .t983 .t-card__descr{padding-top:15px;padding-bottom:0} }
+@media screen and (max-width:960px) { .t983__row{margin-top:20px!important} }
+@media screen and (max-width:960px) { .t983__scroll-icon-wrapper{display:block;padding:0 40px 20px 0;font-size:0;text-align:right;color:#a1a1a1;mix-blend-mode:multiply} }
+@media screen and (max-width:960px) { .t983__container_mobile-flex{display:-webkit-flex;display:-ms-flexbox;display:flex;max-width:100%;overflow-x:scroll;box-sizing:border-box;-ms-overflow-style:none;scrollbar-width:none} }
+@media screen and (max-width:960px) { .t983__container_mobile-flex::-webkit-scrollbar{display:none} }
+@media screen and (max-width:960px) { .t983__container_mobile-flex .t983__row{display:-webkit-flex;display:-ms-flexbox;display:flex;margin-top:0!important} }
+@media screen and (max-width:960px) { .t983__container_mobile-flex .t983__card{width:80vw} }
+@media screen and (max-width:960px) { .t983__container_mobile-flex .t983__col{display:-webkit-flex;display:-ms-flexbox;display:flex} }
+@media screen and (max-width:640px) { .t983__card-content{padding:20px 20px 30px} }
+@media screen and (max-width:640px) { .t983__scroll-icon-wrapper{padding:0 20px 10px 0} }
+@media screen and (max-width:640px) { .t983 .t-card__title{padding-top:15px} }
+@media screen and (max-width:480px) { .t983__container_mobile-flex .t983__card{width:85vw;box-sizing:content-box} }
+@media screen and (max-width:480px) { .t983__container_mobile-flex .t983__col{padding-right:5px;padding-left:5px} }

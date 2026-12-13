@@ -1,0 +1,31 @@
+.t547 .t-section__bottomwrapper{margin-top:105px}
+.t547__mainblock::after,.t547__mainblock::before{content:'';display:table;clear:both}
+.t547__item{position:relative;padding-bottom:30px}
+.t547__item:last-child{padding-bottom:0!important}
+.t547__block{padding-right:40px}
+.t547__item:nth-child(even) .t547__block{padding-right:0;padding-left:40px}
+.t547__mainblock{margin:0 auto}
+.t547__line{position:absolute;width:2px;inset:0;background:#222;margin:0 auto}
+.t547__item:first-child .t547__line{top:10px}
+.t547__item:last-child .t547__line{height:10px;bottom:auto}
+.t547__col{width:50%;text-align:right}
+.t547__item:nth-child(even) .t547__col{float:right!important;text-align:left}
+.t547__circle{width:20px;height:20px;border-radius:100px;background:#222;position:absolute;right:0;left:0;top:5px;margin:0 auto;border:2px solid #fff}
+.t547__img{width:100%;display:block;margin-bottom:14px;margin-left:auto}
+.t547__item:nth-child(even) .t547__img{margin-left:0}
+.t547__title{margin-bottom:6px;margin-top:2px}
+.t547__descr{margin-top:10px;margin-bottom:5px}
+.t547__link{display:inline-block}
+@media only screen and (max-width:960px) { .t547 .t-section__bottomwrapper{margin-top:45px} }
+@media only screen and (max-width:960px) { .t547__container{padding:0 20px;box-sizing:border-box} }
+@media only screen and (max-width:640px) { .t547__block{padding-right:30px} }
+@media only screen and (max-width:640px) { .t547__circle{width:12px;height:12px} }
+@media only screen and (max-width:640px) { .t547__item:nth-child(even) .t547__block{padding-left:30px} }
+@media only screen and (max-width:540px) { .t547__block{padding-right:0;padding-left:20px} }
+@media only screen and (max-width:540px) { .t547__title{margin-bottom:0} }
+@media only screen and (max-width:540px) { .t547__descr{margin-top:5px} }
+@media only screen and (max-width:540px) { .t547__circle{width:10px;height:10px;top:8px;left:-2px;right:auto} }
+@media only screen and (max-width:540px) { .t547__col{float:right;text-align:left;width:100%} }
+@media only screen and (max-width:540px) { .t547__item:nth-child(even) .t547__block{padding-left:20px} }
+@media only screen and (max-width:540px) { .t547__line{right:auto;left:4px} }
+@media only screen and (max-width:540px) { .t547__img{margin-left:0} }
