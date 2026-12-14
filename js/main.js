@@ -81,6 +81,36 @@
     });
   }
 
+  /* ---------- Стрелки галерей ---------- */
+  function initGalNav() {
+    var icoL = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4l-8 8 8 8"/></svg>';
+    var icoR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4l8 8-8 8"/></svg>';
+    $$('.gal').forEach(function (sec) {
+      var tr = $('.gal__track', sec); if (!tr) return;
+      var nav = document.createElement('div');
+      nav.className = 'gal__nav';
+      nav.innerHTML = '<button type="button" class="gal__btn gal__btn_prev" aria-label="Предыдущие фото">' + icoL + '</button>' +
+                      '<button type="button" class="gal__btn gal__btn_next" aria-label="Следующие фото">' + icoR + '</button>';
+      sec.appendChild(nav);
+      var prev = $('.gal__btn_prev', nav), next = $('.gal__btn_next', nav);
+      function step() { return Math.max(240, Math.round(tr.clientWidth * 0.7)); }
+      function sync() {
+        var max = tr.scrollWidth - tr.clientWidth;
+        var scrollable = max > 4;
+        nav.style.display = scrollable ? '' : 'none';
+        if (!scrollable) return;
+        prev.disabled = tr.scrollLeft <= 1;
+        next.disabled = tr.scrollLeft >= max - 1;
+      }
+      function go(d) { tr.scrollLeft += d; sync(); }
+      prev.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); go(-step()); });
+      next.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); go(step()); });
+      tr.addEventListener('scroll', sync, { passive: true });
+      window.addEventListener('resize', sync);
+      sync();
+    });
+  }
+
   /* ---------- Лайтбокс ---------- */
   function initLightbox() {
     var tracks = $$('.gal__track, .colg__grid, .ring__stage').filter(function (tr) { return !tr.closest('.colg--fx'); }); if (!tracks.length) return;
@@ -343,6 +373,6 @@
     layout();
   }
   document.addEventListener('DOMContentLoaded', function () {
-    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep(); initRing();
+    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep(); initRing();
   });
 })();
