@@ -330,6 +330,7 @@
     if (!items.length) return;
     var n = items.length, step = 360 / n, radius = 600, theta = 0, vel = 0, target = 0, last = 0, raf = null;
     var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var dragId = null, dragStartX = 0, dragStartTheta = 0, dragPrevTheta = 0, dragPrevT = 0, dragVel = 0, dragMoved = false, suppressClick = false, suppressTimer = null;
 
     function apply() {
       stage.style.transform = 'translateZ(' + (-radius).toFixed(1) + 'px) rotateY(' + theta.toFixed(3) + 'deg)';
@@ -351,6 +352,72 @@
       } else { vel = 0; raf = null; }
     }
     function kick() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
+
+    function releaseDrag(e) {
+      if (dragId === null || (e && e.pointerId !== dragId)) return;
+      var id = dragId;
+      dragId = null;
+      try { if (ring.hasPointerCapture && ring.hasPointerCapture(id)) ring.releasePointerCapture(id); } catch (err) {}
+      if (dragMoved) {
+        suppressClick = true;
+        stage.classList.add('is-drag');
+        clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(function () { suppressClick = false; stage.classList.remove('is-drag'); }, 120);
+        if (!reduced) {
+          target = 0;
+          vel = Math.max(-1400, Math.min(1400, dragVel * 3));
+          kick();
+        }
+      }
+      dragMoved = false;
+      dragVel = 0;
+    }
+    ring.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' || e.isPrimary === false || (e.button && e.button !== 0)) return;
+      dragId = e.pointerId;
+      dragStartX = e.clientX;
+      dragStartTheta = theta;
+      dragPrevTheta = theta;
+      dragPrevT = performance.now();
+      dragVel = 0;
+      dragMoved = false;
+      target = 0;
+      vel = 0;
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      try { ring.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    ring.addEventListener('pointermove', function (e) {
+      if (dragId === null || e.pointerId !== dragId) return;
+      var dx = e.clientX - dragStartX;
+      if (!dragMoved && Math.abs(dx) > 6) { dragMoved = true; stage.classList.add('is-drag'); }
+      if (!dragMoved) return;
+      theta = dragStartTheta + dx * 0.65;
+      var now = performance.now(), dt = (now - dragPrevT) / 1000;
+      if (dt > 0) {
+        var inst = (theta - dragPrevTheta) / dt;
+        dragVel = dragVel * 0.6 + inst * 0.4;
+        dragPrevTheta = theta;
+        dragPrevT = now;
+      }
+      apply();
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    ring.addEventListener('pointerup', releaseDrag);
+    ring.addEventListener('pointercancel', function (e) {
+      if (dragId === null || e.pointerId !== dragId) return;
+      dragId = null;
+      dragMoved = false;
+      dragVel = 0;
+      stage.classList.remove('is-drag');
+    });
+    ring.addEventListener('click', function (e) {
+      if (!suppressClick) return;
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClick = false;
+      clearTimeout(suppressTimer);
+      stage.classList.remove('is-drag');
+    }, true);
 
     ring.addEventListener('pointermove', function (e) {
       if (reduced || (e.pointerType && e.pointerType !== 'mouse')) return;

@@ -527,3 +527,5 @@ footer.footer{max-width:1280px!important;margin-top:20px!important;padding:18px 
 @media (prefers-reduced-motion:reduce){
   .mobile-cta{transition:none}
 }
+
+.ring{touch-action:pan-y;-webkit-user-select:none;user-select:none}
