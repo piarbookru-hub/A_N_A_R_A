@@ -311,17 +311,6 @@
   .character__text{width:100%;max-width:320px;font-size:15px;margin-top:20px}
 }
 
-/* #cta-proc */
-.cta-proc{background:#ece7e3;padding:0 0 clamp(36px,4.86vw,70px)}
-.cta-proc__in{max-width:1440px;margin:0 auto}
-.cta-proc__link{display:flex;align-items:center;justify-content:center;width:26.17%;margin-left:50.83%;min-height:68px;font-family:var(--font);font-weight:500;font-size:28px;line-height:1.55;color:#b84067;text-decoration:none;text-align:center;transition:color .2s ease}
-.cta-proc__link:hover,.cta-proc__link:focus-visible{color:#28c2b1}
-.cta-proc__link:focus-visible{outline:2px solid #28c2b1;outline-offset:4px}
-@media screen and (max-width:760px){
-  .cta-proc{padding:0 20px 46px}
-  .cta-proc__link{width:100%;margin-left:0;min-height:58px;font-size:22px}
-}
-
 /* #clients */
 .clients{position:relative;overflow:hidden;background:#ece7e3;text-align:center}
 .clients__shape{position:absolute;left:0;top:clamp(-114px,-7.9vw,-95px);width:clamp(480px,53.75vw,774px);height:auto;transform:rotate(340deg);pointer-events:none;user-select:none;z-index:0}
@@ -349,7 +338,7 @@
 /* ===== Единый контейнер 1280px: все секции по центру и шириной как hero ===== */
 main > section{width:100%;max-width:1280px;margin-left:auto;margin-right:auto}
 footer.footer{width:100%;max-width:1280px;margin-left:auto;margin-right:auto}
-.about__in,.colg__in,.ring,.cards__grid,.fab__in,.partners__in,.showroom__in,.media__grid,.cta-proc__in,.clients__in{max-width:none}
+.about__in,.colg__in,.ring,.cards__grid,.fab__in,.partners__in,.showroom__in,.media__grid,.clients__in{max-width:none}
 .faq__in{width:100%;max-width:760px;margin:0 auto;padding:0 20px;box-sizing:border-box}
 .faq__title{max-width:none;padding:0;text-align:center}
 .faq__list{margin:0 auto}
@@ -362,4 +351,68 @@ footer.footer{width:100%;max-width:1280px;margin-left:auto;margin-right:auto}
 #services .cards__item{width:100%}
 @media screen and (max-width:640px){
   #services .cards__grid{grid-template-columns:1fr}
+}
+
+/* ===== Единый шаг отступов: 40px десктоп / 20px мобильный ===== */
+:root{--sp:40px;--sp-h:20px}
+@media screen and (max-width:760px){:root{--sp:20px;--sp-h:10px}}
+
+/* вертикальный ритм секций: отступ только сверху, чтобы между блоками было ровно 40/20px */
+main > section{padding-top:var(--sp)!important;padding-bottom:0!important}
+main > section.character,main > section.contact{margin-top:var(--sp)!important;padding-top:0!important;padding-bottom:0!important}
+footer.footer{margin-top:var(--sp)!important;padding:var(--sp) 20px!important}
+
+/* заголовки и тексты */
+.sec-title{margin-top:0!important;margin-bottom:var(--sp)!important}
+.colg__h{margin-bottom:var(--sp)!important}
+.colg__h::before{margin-bottom:var(--sp)!important}
+.colg__h::after{margin-top:var(--sp)!important}
+.colg__lead{margin-bottom:var(--sp)!important}
+.fab__title::before{margin-bottom:var(--sp)!important}
+.fab__title::after{margin-top:var(--sp)!important}
+.fab__title + .fab__text{margin-top:var(--sp)!important}
+.fab__text p{margin-bottom:var(--sp)!important}
+.fab__text p:last-child{margin-bottom:0!important}
+.strip__text::before{margin-bottom:var(--sp)!important}
+.strip__text::after{margin-top:var(--sp)!important}
+.about__in{padding-top:0!important;padding-bottom:0!important;column-gap:var(--sp)!important}
+.about__bio > p{margin-bottom:var(--sp)!important}
+.about__bio > p:last-of-type{margin-bottom:0!important}
+.about__bio .aq{margin-top:var(--sp)!important}
+.about__bio .aq__orn{margin-bottom:var(--sp)!important}
+.about__bio .aq__sig{margin-top:var(--sp)!important}
+.about__bio .aq__ru{margin-top:var(--sp)!important}
+.about__career{margin-top:var(--sp)!important}
+.about__career-list{margin-top:var(--sp)!important}
+.character__text{margin-top:var(--sp)!important}
+.clients__in{padding-top:0!important;padding-bottom:0!important}
+.clients__text{margin-top:var(--sp)!important}
+.contact__box{padding:var(--sp)!important}
+.contact__descr{margin-top:var(--sp)!important}
+.contact__social{margin-top:var(--sp)!important}
+.ring__title{margin-top:var(--sp)!important}
+
+/* сетки и карточки */
+.cards__grid{gap:var(--sp)!important}
+.colg__grid{gap:var(--sp)!important}
+.media__grid{gap:var(--sp)!important}
+.gal__track{gap:var(--sp)!important}
+.partners__links{margin-top:var(--sp)!important;gap:var(--sp)!important}
+.partners__links li:last-child a{width:calc(50% - var(--sp-h))!important}
+.tl__item{padding-bottom:var(--sp)!important}
+.tl__item:last-child{padding-bottom:0!important}
+.faq__item{padding-bottom:var(--sp)!important}
+.faq__item:last-child{padding-bottom:0!important}
+
+/* подвал */
+.footer__ul{padding:0!important}
+.footer__logo{margin-top:var(--sp)!important}
+.footer__copy{padding:var(--sp) 0 0!important}
+
+@media screen and (max-width:960px){
+  .about__bio{margin-top:var(--sp)!important}
+  .about__career{margin-top:var(--sp)!important}
+}
+@media screen and (max-width:760px){
+  .about__in{padding-left:var(--sp)!important;padding-right:var(--sp)!important}
 }
