@@ -571,3 +571,13 @@ footer.footer{max-width:1280px!important;margin-top:20px!important;padding:18px 
   .footer__ul a{min-height:34px;padding:7px 8px;font-size:14px}
   .footer__copy{gap:6px;padding-top:12px!important;font-size:clamp(10px,3.3vw,13px)}
 }
+
+html{background-color:#ece7e3}
+body{
+  background-color:#ece7e3;
+  background-image:url("../images/vetka/branch_2-sparse.svg"),url("../images/vetka/shape-sparse.svg");
+  background-repeat:repeat;
+  background-size:797px auto,520px auto;
+  background-position:-128px -102px,170px 171px;
+}
+main > section:not(.character){background-color:transparent!important}
