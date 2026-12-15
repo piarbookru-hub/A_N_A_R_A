@@ -698,7 +698,16 @@ function hookIframe() {
     d.__cmsAdminHooked = true;
 
     const st = d.createElement('style');
-    st.textContent = `[data-edit]:hover, [data-img]:hover { outline: 2px dashed #F40009; outline-offset: 2px; cursor: pointer; }`;
+    st.textContent = `
+        [data-edit]:hover, [data-img]:hover { outline: 2px dashed #F40009; outline-offset: 2px; cursor: pointer; }
+        img[data-img] { pointer-events: auto !important; }
+        .cards__item::after { pointer-events: none !important; }
+        .cards__body { pointer-events: none !important; }
+        .cards__body [data-edit] { pointer-events: auto !important; }
+        .character__media, .character__bg { pointer-events: auto !important; }
+        .character__in { pointer-events: none !important; }
+        .character__in [data-edit] { pointer-events: auto !important; }
+    `;
     d.head.appendChild(st);
 
     function hideLoadedPlaceholders() {
