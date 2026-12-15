@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnArA — сайт couture-ателье (A_N_A_R_A)</title>
+<meta name="description" content="Документация проекта AnArA: структура, реализованные функции, локализация, политики конфиденциальности, публикация и проверка качества.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="512x512" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<style>
+@font-face{font-family:'PlayfairDisplay';src:url('css/fonts/PlayfairDisplay-Ital.woff') format('woff');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'PlayfairDisplay';src:url('css/fonts/PlayfairDisplay-Medi.woff') format('woff');font-weight:500;font-style:italic;font-display:swap}
+@font-face{font-family:'Manrope';src:url('css/fonts/Manrope-Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Manrope';src:url('css/fonts/Manrope-SemiBold.woff') format('woff');font-weight:600;font-style:normal;font-display:swap}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px;-webkit-text-size-adjust:100%}
+body{margin:0;background-color:#ece7e3;background-image:url("images/vetka/branch_2-sparse.svg"),url("images/vetka/shape-sparse.svg");background-repeat:repeat;background-size:797px auto,520px auto;background-position:-128px -102px,170px 171px;color:#1a1a1a;font-family:'Manrope',Arial,sans-serif;font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+::selection{background:#b84067;color:#fff}
+.skip-link{position:fixed;top:8px;left:8px;z-index:100;padding:10px 14px;border-radius:4px;background:#171717;color:#ece7e3;font-size:13px;text-decoration:none;transform:translateY(-160%);transition:transform .2s ease}
+.skip-link:focus{transform:none}
+
+.topbar{position:relative;z-index:5;border-bottom:1px solid rgba(139,90,43,.24);background:rgba(236,231,227,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.topbar__in{display:flex;align-items:center;gap:10px;max-width:1180px;min-height:58px;margin:0 auto;padding:0 24px}
+.topbar__brand{font-family:'PlayfairDisplay',Georgia,serif;font-style:italic;font-weight:500;font-size:25px;line-height:1;letter-spacing:.01em;color:#1a1a1a;text-decoration:none}
+.topbar__sep{color:#a89d92;font-size:14px}
+.topbar__title{font-size:13px;letter-spacing:.02em;color:#665a50}
+.topbar__nav{display:flex;align-items:center;gap:18px;margin-left:auto;white-space:nowrap}
+.topbar__nav a{font-size:13px;color:#3b332c;text-decoration:none;border-bottom:1px solid transparent;transition:color .2s ease,border-color .2s ease}
+.topbar__nav a:hover{color:#b84067;border-color:#b84067}
+.topbar__nav a:focus-visible{outline:2px solid #b84067;outline-offset:4px;border-radius:2px}
+
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);align-items:start;gap:36px;max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+.toc{position:sticky;top:24px;padding:20px 18px 18px;border:1px solid rgba(139,90,43,.22);border-radius:10px;background:rgba(247,242,238,.82);box-shadow:0 8px 24px rgba(70,50,30,.06);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.toc__title{margin:0 0 12px;font-weight:600;font-size:11px;line-height:1.2;letter-spacing:.16em;text-transform:uppercase;color:#8b5a2b}
+.toc nav{display:flex;flex-direction:column;gap:1px}
+.toc a{display:block;padding:5px 0;font-size:13.5px;line-height:1.35;color:#3a332d;text-decoration:none;transition:color .2s ease}
+.toc a:hover{color:#b84067}
+.toc a:focus-visible{outline:2px solid #b84067;outline-offset:3px;border-radius:2px}
+.toc .toc__h3{padding-left:14px;font-size:12.5px;color:#6a5f56}
+
+.doc{min-width:0;padding:54px 60px 64px;border:1px solid rgba(139,90,43,.18);border-radius:12px;background:rgba(248,244,240,.95);box-shadow:0 14px 36px rgba(70,50,30,.08);overflow-wrap:anywhere}
+.doc h1{margin:0 0 28px;padding-bottom:26px;border-bottom:1px solid #cac6c6;font-family:'PlayfairDisplay',Georgia,serif;font-style:italic;font-weight:500;font-size:clamp(34px,4.2vw,48px);line-height:1.16;letter-spacing:.005em;color:#111;overflow-wrap:break-word}
+.doc h2{margin:44px 0 18px;padding-top:26px;border-top:1px solid #cac6c6;font-family:'PlayfairDisplay',Georgia,serif;font-style:italic;font-weight:500;font-size:clamp(25px,2.6vw,31px);line-height:1.25;color:#111;scroll-margin-top:24px;overflow-wrap:break-word}
+.doc h1 + h2{margin-top:0;padding-top:0;border-top:0}
+.doc h3{margin:32px 0 14px;font-family:'Manrope',Arial,sans-serif;font-weight:600;font-size:20px;line-height:1.35;color:#111;scroll-margin-top:24px;overflow-wrap:break-word}
+.doc h3 code{padding:1px 5px;border-radius:4px;background:rgba(139,90,43,.1);font-size:.86em;font-weight:600}
+.doc p{margin:0 0 16px}
+.doc ul{margin:0 0 18px;padding-left:22px}
+.doc li{margin:0 0 9px}
+.doc li:last-child{margin-bottom:0}
+.doc li > ul{margin:8px 0 0}
+.doc ul > li::marker{color:#8b5a2b}
+.doc strong{font-weight:600}
+.doc code{padding:2px 5px;border-radius:4px;background:rgba(139,90,43,.11);color:#5f3b1c;font-family:Consolas,'SFMono-Regular',Menlo,Monaco,'Courier New',monospace;font-size:.86em;overflow-wrap:anywhere}
+.doc a{color:#8b5a2b;text-decoration:underline;text-underline-offset:2px}
+.doc a:hover{color:#b84067}
+.doc pre{margin:18px 0 22px;padding:22px 24px;overflow-x:auto;border-radius:8px;background:#171717;color:#ece7e3;font:400 13px/1.6 Consolas,'SFMono-Regular',Menlo,Monaco,'Courier New',monospace;-webkit-overflow-scrolling:touch}
+.doc pre code{display:block;padding:0;border-radius:0;background:none;color:inherit;font:inherit;white-space:pre;overflow-wrap:normal}
+.table-wrap{margin:16px 0 22px;overflow-x:auto;border:1px solid #d2c8bd;border-radius:8px;background:rgba(255,255,255,.32);-webkit-overflow-scrolling:touch}
+.doc table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+.doc th,.doc td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #ddd4ca}
+.doc th{font-weight:600;color:#3b2a1a;background:rgba(139,90,43,.08);white-space:nowrap}
+.doc tbody tr:last-child td{border-bottom:0}
+.doc td code{font-size:.85em}
+
+@media screen and (max-width:900px){
+  .layout{grid-template-columns:1fr;gap:22px;padding:24px 16px 56px}
+  .toc{position:static;padding:16px 18px}
+  .toc nav{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;row-gap:1px}
+  .doc{padding:36px 28px 42px;border-radius:10px}
+}
+@media screen and (max-width:620px){
+  .topbar__in{min-height:54px;padding:0 16px;gap:8px}
+  .topbar__title,.topbar__sep{display:none}
+  .topbar__nav{gap:14px}
+  .topbar__nav a{font-size:12px}
+  .toc nav{grid-template-columns:1fr}
+  .doc{padding:28px 20px 34px}
+  .doc h2{margin-top:36px;padding-top:22px}
+  .doc h3{margin-top:26px;font-size:18px}
+  .doc pre{padding:16px;font-size:12px}
+  .doc table{font-size:13px}
+  .doc th,.doc td{padding:10px}
+}
+@media screen and (max-width:340px){
+  .doc{padding:24px 14px 28px}
+  .doc h1{font-size:28px}
+  .topbar__nav a{font-size:11.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+}
+@media print{
+  body{background:#fff!important}
+  .topbar,.toc,.skip-link{display:none!important}
+  .layout{display:block;max-width:none;padding:0}
+  .doc{padding:0;border:0;border-radius:0;background:#fff;box-shadow:none}
+  .doc pre{overflow:visible;background:#f2f2f2;color:#000}
+  .doc pre code{white-space:pre-wrap}
+  .doc a{color:#000;text-decoration:none}
+  .doc h2,.doc h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#content">К содержимому</a>
+<header class="topbar">
+  <div class="topbar__in">
+    <a class="topbar__brand" href="./">AnArA</a>
+    <span class="topbar__sep" aria-hidden="true">/</span>
+    <span class="topbar__title">Документация проекта</span>
+    <nav class="topbar__nav" aria-label="Служебные ссылки">
+      <a href="README.md">README.md</a>
+      <a href="./">На главную</a>
+    </nav>
+  </div>
+</header>
+<div class="layout">
+  <aside class="toc">
+    <p class="toc__title">Содержание</p>
+    <nav aria-label="Разделы документа">
+<a class="toc__h2" href="#kratko">Кратко о проделанной работе</a>
+<a class="toc__h2" href="#struktura">Структура проекта</a>
+<a class="toc__h2" href="#realizovano">Что реализовано</a>
+<a class="toc__h3" href="#glavnaya">Главная страница</a>
+<a class="toc__h3" href="#oformlenie">Оформление и адаптивность</a>
+<a class="toc__h3" href="#interaktivnost">Интерактивность (js/main.js)</a>
+<a class="toc__h3" href="#localizaciya">Локализация (js/i18n.js)</a>
+<a class="toc__h3" href="#politiki">Политики конфиденциальности</a>
+<a class="toc__h3" href="#seo">SEO и служебные файлы</a>
+<a class="toc__h2" href="#publikaciya">Публикация и обновление</a>
+<a class="toc__h2" href="#proverka">Проверка качества</a>
+<a class="toc__h2" href="#zametki">Полезные заметки</a>
+    </nav>
+  </aside>
+  <main class="doc" id="content">
+<h1>AnArA — сайт couture-ателье (A_N_A_R_A)</h1>
+<h2 id="kratko">Кратко о проделанной работе</h2>
+<ul>
+<li>Главная страница собрана как единый адаптивный лендинг: hero, блок дизайнера, коллекции, круговая карусель Summer Dream, преимущества, услуги, ткани и партнёры, шоурум, процесс, клиенты, FAQ, медиа, контакты и футер.</li>
+<li>Настроены фирменное оформление, типографика, разреженный фоновый паттерн, отступы и сетки; hero начинается сразу под фиксированной шапкой.</li>
+<li>Реализованы галереи с перетаскиванием, лайтбоксы с клавиатурной и сенсорной навигацией, 3D-карусель Summer Dream, мобильное меню и мобильная кнопка «Связаться».</li>
+<li>Добавлена локализация интерфейса на итальянский и французский языки с сохранением выбора и языко-зависимой ссылкой на политику конфиденциальности.</li>
+<li>Созданы страницы политики конфиденциальности на итальянском и французском языках по оригиналам; русская страница сохранена. Все три страницы оформлены в едином стиле и добавлены в sitemap.</li>
+<li>Настроены SEO- и служебные файлы: title/description/OG, canonical, FAQPage JSON-LD, <code>robots.txt</code>, <code>sitemap.xml</code>, <code>404.html</code>, favicon.</li>
+<li>Проведена проверка HTML, CSS, JavaScript, ссылок, шрифтов и вёрстки на десктопе и мобильных ширинах.</li>
+</ul>
+<h2 id="struktura">Структура проекта</h2>
+<pre><code>D:\MCP\SITE\
+├── index.html                     # главная страница (RU-разметка + переключатель языков)
+├── css/
+│   ├── style.css                  # все стили главной и адаптив
+│   └── fonts/                     # локальные шрифты Manrope, Playfair Display, Prata
+├── js/
+│   ├── i18n.js                    # переводы RU/IT/FR, языко-зависимые ссылки
+│   ├── main.js                    # интерактив главной страницы
+│   └── scale.js                   # не подключён (резерв/наследие)
+├── images/                        # 79 файлов, ~6,1 МБ; фотографии, иконки, OG-обложка
+│   └── vetka/                     # фоновый паттерн, включая *-sparse.svg
+├── privacy_policy_ru/
+│   └── index.html                 # политика конфиденциальности (RU)
+├── privacy_policy_it/
+│   └── index.html                 # политика конфиденциальности (IT)
+├── privacy_policy_fr/
+│   └── index.html                 # политика конфиденциальности (FR)
+├── 404.html                       # страница ошибки
+├── favicon.png                    # фавикон
+├── robots.txt                     # разрешение индексации и ссылка на sitemap
+├── sitemap.xml                    # главная и три политики
+├── CNAME                          # anara.piarbook.ru
+├── .nojekyll                      # отключение обработки Jekyll на GitHub Pages
+├── server.bat                     # локальный запуск через Python
+└── README.md                      # документация проекта</code></pre>
+<h2 id="realizovano">Что реализовано</h2>
+<h3 id="glavnaya">Главная страница</h3>
+<ul>
+<li><strong>Hero</strong> — 9 фотографий в трёх колонках; секция начинается без отступа под фиксированной шапкой.</li>
+<li><strong>«О дизайнере»</strong> — баннер с портретом, биография, карьера и цитата; на мобильных элементы перестраиваются в одну колонку.</li>
+<li><strong>«Новые коллекции Atelier Anara»</strong> — карточки коллекций с золотым бликом при появлении и наведении и отдельным лайтбоксом.</li>
+<li><strong>Summer Dream</strong> — круговая 3D-карусель из 13 фотографий: вращение мышью, свайп на сенсорных устройствах, стрелки клавиатуры, открытие фото в лайтбоксе. Карусель вписана в ширину сетки коллекций.</li>
+<li><strong>Текстовые блоки</strong> «Мы создаём не просто одежду…» и «Каждый заказ — это уникальный проект…».</li>
+<li><strong>«Наши преимущества»</strong> — 4 карточки с фотографиями и описаниями.</li>
+<li><strong>«У нас вы можете заказать»</strong> — 3 карточки (женская одежда, мужская одежда, аксессуары для дома) со ссылками на Instagram, открывающимися в новой вкладке.</li>
+<li><strong>«Ткани и фурнитура»</strong> — вводный текст, две галереи тканей, блок партнёров, шоурум и секция с портретом.</li>
+<li><strong>«Как создаётся ваш наряд»</strong> — вертикальный таймлайн этапов работы.</li>
+<li><strong>Клиенты, FAQ, медиа</strong> — галерея работ клиентов и блок отзывов, блок вопросов и ответов, карточки публикаций и видео.</li>
+<li><strong>Контакты</strong> — карточка с анимированной золотой рамкой, WhatsApp, телефон и иконки социальных сетей.</li>
+<li><strong>Футер</strong> — меню из 8 пунктов в виде небольших золотых карточек, логотип и строка копирайта со ссылкой на политику конфиденциальности в один ряд.</li>
+</ul>
+<p>Лишние промежуточные CTA-блоки убраны, оставлены только необходимые; контактные ссылки и карточки выровнены по единой ширине и отступам.</p>
+<h3 id="oformlenie">Оформление и адаптивность</h3>
+<ul>
+<li>Основной фон — <code>#ece7e3</code>, акценты — золотисто-коричневый <code>#8b5a2b</code>, бордовый <code>#b84067</code> и бирюзовый <code>#28c2b1</code>.</li>
+<li>Фон страницы — разреженный ботанический паттерн из <code>images/vetka/branch_2-sparse.svg</code> и <code>images/vetka/shape-sparse.svg</code>; секции прозрачные, кроме блока <code>#character</code>.</li>
+<li>Типографика: Manrope и Playfair Display (объединены в семейство <code>ManropePlayfairDisplay</code> по весам из оригинального макета), Prata — для заголовков секций.</li>
+<li>Адаптивные контрольные точки: около 1200/1199 px (переход между десктопной и мобильной шапкой), 980 px (мобильная CTA-кнопка и упрощённое меню), 960/768/760/680/640/540/480/340 px для сеток, карточек, галерей и типографики.</li>
+<li>На ширине ≤980 px отображается фиксированная кнопка «Связаться»; у галереи клиентов стрелки скрыты на десктопе и появляются на мобильных, карточки услуг на мобильных сохраняют естественные пропорции изображений.</li>
+<li>Учтено <code>prefers-reduced-motion</code>: анимации и плавная прокрутка отключаются или упрощаются.</li>
+</ul>
+<h3 id="interaktivnost">Интерактивность (<code>js/main.js</code>)</h3>
+<ul>
+<li>Cookie-уведомление с запоминанием согласия в <code>localStorage</code> (<code>anara_cookie_ok</code>).</li>
+<li>Подсветка активного пункта меню при прокрутке через <code>IntersectionObserver</code>.</li>
+<li>Мобильное меню-drawer: блокировка прокрутки, закрытие по клику на ссылку/оверлей и клавише <code>Esc</code>, возврат фокуса.</li>
+<li>Галереи с горизонтальной прокруткой, drag-перетаскиванием мышью и стрелками навигации.</li>
+<li>Лайтбокс для обычных галерей: стрелки, <code>Esc</code>, свайпы, счётчик, подпись, возврат фокуса; отдельный лайтбокс с анимацией перелёта для коллекций.</li>
+<li>3D-кольцо Summer Dream: инерционное вращение, drag на сенсорных устройствах, реакция на положение курсора, управление стрелками клавиатуры.</li>
+<li>Появление блоков при прокрутке и анимация золотого блика на карточках коллекций.</li>
+<li>При загрузке вызывается <code>AnaraI18n.apply()</code> для применения сохранённого языка.</li>
+</ul>
+<h3 id="localizaciya">Локализация (<code>js/i18n.js</code>)</h3>
+<ul>
+<li>Исходная разметка и тексты — на русском; итальянский и французский переводы хранятся в словаре <code>T</code> в <code>js/i18n.js</code>.</li>
+<li>Переключатель RU / IT / FR находится в десктопной шапке и в мобильной версии; выбранный язык сохраняется в <code>localStorage</code> (<code>anara_lang</code>).</li>
+<li>Поддерживается параметр URL <code>?lang=ru|it|fr</code>: он устанавливает и запоминает язык (используется ссылками возврата со страниц политик).</li>
+<li>Переводятся текстовые узлы, <code>alt</code>, <code>aria-label</code>, <code>placeholder</code>, <code>title</code>, <code>&lt;title&gt;</code>, <code>description</code>, OG-метаданные и <code>lang</code> у <code>&lt;html&gt;</code>, а также динамические подписи лайтбоксов и галерей.</li>
+<li>Ссылка «Политика конфиденциальности» в футере меняется вместе с языком: RU → <code>privacy_policy_ru/</code>, IT → <code>privacy_policy_it/</code>, FR → <code>privacy_policy_fr/</code>.</li>
+<li>При добавлении новых текстов на главную нужно добавлять их переводы в словарь <code>T</code> и проверять <code>window.__i18nMissing</code> в консоли.</li>
+</ul>
+<h3 id="politiki">Политики конфиденциальности</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Страница</th>
+<th>Язык</th>
+<th>Источник текста</th>
+</tr></thead><tbody>
+<tr>
+<td><code>privacy_policy_ru/</code></td>
+<td>Русский</td>
+<td>существовавшая русская страница сайта</td>
+</tr>
+<tr>
+<td><code>privacy_policy_it/</code></td>
+<td>Italiano</td>
+<td><code>https://anara.boutique/privacy_policy_it</code></td>
+</tr>
+<tr>
+<td><code>privacy_policy_fr/</code></td>
+<td>Français</td>
+<td><code>https://anara.tilda.ws/privacy_policy_fr</code></td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>Новые страницы IT и FR — самостоятельные HTML-файлы с inline CSS, тем же аккордеоном из 7 разделов и той же типографикой, что и русская политика.</li>
+<li>Тексты и заголовки разделов сверены с оригиналами посимвольно; сохранено подчёркивание ключевой фразы в разделе 2.1, список в разделе 2.2 и структура всех разделов.</li>
+<li>Ссылка на email оформлена как рабочая <code>mailto:anara@hotmail.it</code> (в оригиналах Tilda стоял <code>href=&quot;null&quot;</code>).</li>
+<li>Использованы оригинальные шрифты с исходных страниц: <code>PlayfairDisplay-Ital.woff</code>, <code>PlayfairDisplay-Medi.woff</code>, <code>Manrope-Regular.woff</code>, <code>Manrope-SemiBold.woff</code>. Локальные копии в <code>css/fonts/</code> совпадают с ними по SHA-256, поэтому подключены локально и не требуют загрузки с CDN Tilda.</li>
+<li>Кнопка возврата ведёт на главную с нужным языком: <code>../?lang=it</code> и <code>../?lang=fr</code>. Для IT и FR добавлены <code>canonical</code>-ссылки и записи в <code>sitemap.xml</code>.</li>
+<li>Бейдж «Made on Tilda» и внешние скрипты Tilda не переносились.</li>
+</ul>
+<h3 id="seo">SEO и служебные файлы</h3>
+<ul>
+<li>В <code>index.html</code>: <code>title</code>, <code>meta description</code>, Open Graph, <code>og:image</code> (<code>images/og-cover.jpg</code>), <code>canonical</code>, JSON-LD <code>FAQPage</code> на русском языке.</li>
+<li><code>robots.txt</code> разрешает индексацию и указывает на <code>https://anara.piarbook.ru/sitemap.xml</code>.</li>
+<li><code>sitemap.xml</code> содержит главную и три страницы политик конфиденциальности.</li>
+<li><code>favicon.png</code> подключён на главной и на страницах политик; <code>404.html</code> оформлена в стиле сайта.</li>
+<li>Домен в <code>CNAME</code> — <code>anara.piarbook.ru</code>; <code>.nojekyll</code> исключает обработку через Jekyll.</li>
+</ul>
+<h2 id="publikaciya">Публикация и обновление</h2>
+<ul>
+<li>Сайт публикуется из корня репозитория через GitHub Pages; после коммита и push в удалённую ветку изменения появляются на <code>https://anara.piarbook.ru/</code>.</li>
+<li>Перед публикацией изменений в <code>css/style.css</code>, <code>js/i18n.js</code> или <code>js/main.js</code> поднимайте версию в <code>index.html</code>:<ul>
+<li>сейчас подключены <code>css/style.css?v=127</code>, <code>js/i18n.js?v=2</code>, <code>js/main.js?v=37</code>;</li>
+<li>для новых версий используйте следующее целое число, чтобы обновить кэш у браузеров.</li>
+</ul></li>
+<li>Страницы политик хранят стили inline и не зависят от <code>style.css</code>, <code>main.js</code> и <code>i18n.js</code>; при изменении их текста правьте соответствующий <code>privacy_policy_*/index.html</code>.</li>
+<li>После добавления новых страниц или изменения дат обновляйте <code>sitemap.xml</code>.</li>
+<li>Не удаляйте <code>CNAME</code>, <code>.nojekyll</code>, <code>robots.txt</code> и <code>sitemap.xml</code>: они обеспечивают работу домена, индексацию и публикацию на GitHub Pages.</li>
+</ul>
+<h2 id="proverka">Проверка качества</h2>
+<p>Состояние на 15.12.2026:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Проверка</th>
+<th>Результат</th>
+</tr></thead><tbody>
+<tr>
+<td>W3C HTML, <code>index.html</code></td>
+<td>0 ошибок, 9 информационных предупреждений о секциях без заголовков</td>
+</tr>
+<tr>
+<td>W3C HTML, <code>privacy_policy_ru/</code>, <code>privacy_policy_it/</code>, <code>privacy_policy_fr/</code></td>
+<td>0 ошибок</td>
+</tr>
+<tr>
+<td>W3C HTML, <code>404.html</code></td>
+<td>0 ошибок</td>
+</tr>
+<tr>
+<td>W3C CSS, inline-стили страниц IT и FR</td>
+<td>0 ошибок, 4 предупреждения о <code>-webkit-</code> префиксах</td>
+</tr>
+<tr>
+<td>Синтаксис JS (<code>node --check</code>)</td>
+<td><code>js/i18n.js</code> и <code>js/main.js</code> — без ошибок</td>
+</tr>
+<tr>
+<td><code>sitemap.xml</code></td>
+<td>корректный XML</td>
+</tr>
+<tr>
+<td>Браузерные проверки</td>
+<td>1440, 390 и 320 px (ранее также 768 и промежуточные ширины); переполнения нет, консоль чистая</td>
+</tr>
+<tr>
+<td>Языки</td>
+<td>RU / IT / FR: переключатели, переводы, meta, ссылка политики и возврат на главную работают</td>
+</tr>
+<tr>
+<td>Ссылки и ресурсы</td>
+<td>страницы политик, favicon и все 4 шрифта отдаются с HTTP 200</td>
+</tr>
+<tr>
+<td>Содержимое политик IT/FR</td>
+<td>полное совпадение с оригинальными текстами (7 разделов, без потери формулировок)</td>
+</tr>
+</tbody></table></div>
+<p>Перед новой публикацией рекомендуется повторить проверку HTML/CSS/JS, консоли и вёрстки на 1440, 390 и 320 px.</p>
+<h2 id="zametki">Полезные заметки</h2>
+<ul>
+<li><code>js/scale.js</code> сейчас не подключён к страницам; в <code>images/</code> также остаются старые изображения, не используемые текущей версией сайта. Их можно удалить отдельной задачей после проверки.</li>
+<li>Для фона используются именно <code>images/vetka/branch_2-sparse.svg</code> и <code>images/vetka/shape-sparse.svg</code>; исходные версии паттерна в <code>images/vetka/</code> не подключены.</li>
+<li>Не заменяйте оригинальные файлы шрифтов и не подключайте внешние CDN без необходимости: все шрифты и изображения хранятся локально.</li>
+<li>Ключи <code>localStorage</code>: <code>anara_lang</code> (выбранный язык) и <code>anara_cookie_ok</code> (согласие с cookie).</li>
+<li>При изменении контактных данных или ссылок на главной проверьте соответствующие блоки в <code>index.html</code>, а при изменении видимых текстов — переводы в <code>js/i18n.js</code>.</li>
+</ul>
+  </main>
+</div>
+</body>
+</html>
