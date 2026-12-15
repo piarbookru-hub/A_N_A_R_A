@@ -7,6 +7,15 @@ if (typeof CMS_CONFIG === 'undefined') {
 
 const LINK_COLORS = { inherit: null, brown: '#8B4513', lightbrown: '#CD853F' };
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ATTR_NAMES = ['alt', 'title', 'aria-label', 'placeholder'];
+const META_FIELDS = [
+    { key: 'title', label: 'Заголовок страницы (<title>)' },
+    { key: 'description', label: 'Meta description', name: 'description', multiline: true },
+    { key: 'og:title', label: 'og:title', property: 'og:title' },
+    { key: 'og:description', label: 'og:description', property: 'og:description', multiline: true },
+    { key: 'og:image:alt', label: 'og:image:alt', property: 'og:image:alt' }
+];
 
 const PREVIEW_SANDBOX = 'allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox';
 const VIEW_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
@@ -26,7 +35,8 @@ ls.del('gh_token');
 let token = ss.get('gh_token');
 let pending = {};
 let editKind = null, editKey = null, editImagePath = null, pendingImg = null, statusTimer = null, lastFocus = null;
-let editOrigText = null, editOrigImg = null;
+let editOrigText = null, editOrigImg = null, editOrigMeta = null, editOrigAttrs = null;
+let imagePickGen = 0;
 let currentFile = ls.get('cms_currentFile') || 'index.html';
 let viewModeUrl = null;
 let siteBaseUrl = '';
@@ -213,8 +223,8 @@ async function gh(url, opts = {}) {
     return res;
 }
 
-async function getFile(path) {
-    const url = `${API}/contents/${encPath(path)}?ref=${encodeURIComponent(CMS_CONFIG.branch)}`;
+async function getFile(path, ref = CMS_CONFIG.branch) {
+    const url = `${API}/contents/${encPath(path)}?ref=${encodeURIComponent(ref)}`;
     const d = await (await gh(url)).json();
     let text;
     if (d.encoding === 'base64' && d.content) text = b64d(d.content);
@@ -235,6 +245,53 @@ async function putFile(path, b64, sha, message) {
     })).json();
 }
 
+function branchRefPath() {
+    return 'heads/' + String(CMS_CONFIG.branch).split('/').map(encodeURIComponent).join('/');
+}
+
+async function getBranchHead() {
+    const refPath = branchRefPath();
+    const ref = await (await gh(`${API}/git/ref/${refPath}`)).json();
+    if (!ref.object || !ref.object.sha) throw new Error(`Не удалось получить ветку "${CMS_CONFIG.branch}"`);
+    return { refPath, sha: ref.object.sha };
+}
+
+async function commitFiles(ref, files, message) {
+    const jsonHeaders = { 'Content-Type': 'application/json' };
+    const unique = new Map();
+    files.forEach(f => { if (f && f.path) unique.set(f.path, f); });
+    const baseCommit = await (await gh(`${API}/git/commits/${ref.sha}`)).json();
+    if (!baseCommit.tree || !baseCommit.tree.sha) throw new Error('Не удалось получить дерево ветки');
+
+    const tree = [];
+    for (const file of unique.values()) {
+        const blob = await (await gh(`${API}/git/blobs`, {
+            method: 'POST', headers: jsonHeaders,
+            body: JSON.stringify({ content: file.contentB64, encoding: 'base64' })
+        })).json();
+        if (!blob.sha) throw new Error('Не удалось создать blob для ' + file.path);
+        tree.push({ path: file.path.replace(/^\/+/, ''), mode: '100644', type: 'blob', sha: blob.sha });
+    }
+
+    const newTree = await (await gh(`${API}/git/trees`, {
+        method: 'POST', headers: jsonHeaders,
+        body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree })
+    })).json();
+    if (!newTree.sha) throw new Error('Не удалось создать дерево коммита');
+
+    const commit = await (await gh(`${API}/git/commits`, {
+        method: 'POST', headers: jsonHeaders,
+        body: JSON.stringify({ message, tree: newTree.sha, parents: [ref.sha] })
+    })).json();
+    if (!commit.sha) throw new Error('Не удалось создать коммит');
+
+    await gh(`${API}/git/refs/${ref.refPath}`, {
+        method: 'PATCH', headers: jsonHeaders,
+        body: JSON.stringify({ sha: commit.sha, force: false })
+    });
+    return commit;
+}
+
 function interpretError(status, body = '') {
     const b = String(body);
     if (status === 401) return { title: 'Токен недействителен или истёк', fix: 'Создайте новый токен и войдите заново.' };
@@ -245,7 +302,7 @@ function interpretError(status, body = '') {
     }
     if (status === 404) return { title: 'Репозиторий или файл не найден', fix: `Проверьте имя файла и ветку "${CMS_CONFIG.branch}".` };
     if (status === 409) return { title: 'Конфликт версий (файл был изменён)', fix: 'Кто-то изменил файл в репозитории. Нажмите "Обновить" и примените правки заново.' };
-    if (status === 422) return { title: 'Ошибка валидации', fix: 'Файл уже существует или данные некорректны. Попробуйте "Переподготовить".' };
+    if (status === 422) return { title: 'Конфликт при сохранении', fix: 'Ветка репозитория изменилась во время сохранения или данные некорректны. Нажмите «Обновить», проверьте изменения и повторите.' };
     return { title: 'Ошибка запроса', fix: 'Проверьте интернет-соединение и повторите. Если не помогает — создайте новый токен.' };
 }
 
@@ -517,15 +574,15 @@ async function prepareCurrentFile(logContainer = null) {
         const f = await getFile(fileBeingPrepared);
         if (!f.text.trim()) throw new Error(fileBeingPrepared + ' пуст или не прочитан');
         li(`${fileBeingPrepared} загружен (${(f.text.length / 1024).toFixed(1)} КБ)`, 'done');
-        if (f.text.includes('data-edit="') || f.text.includes('data-img=')) {
+        if (f.text.includes('data-edit="') || f.text.includes('data-img=') || f.text.includes('data-cms-attrs=')) {
             li('Обнаружены старые метки — очищаем...', 'working');
             const cleaned = cleanHtmlMarks(f.text);
             f.text = cleaned.html;
-            li(`Удалено: ${cleaned.removedEdit} text-меток и ${cleaned.removedImg} img-меток`, 'done');
+            li(`Удалено: ${cleaned.removedEdit} text-меток, ${cleaned.removedImg} img-меток и ${cleaned.removedAttrs} меток атрибутов`, 'done');
         }
         li('Анализ контента и расстановка меток...', 'working');
         const r = processHtml(f.text);
-        li(`Найдено ${r.textCount} текстов и ${r.imgCount} картинок`, 'done');
+        li(`Найдено ${r.textCount} текстов и ${r.imgCount} картинок${r.attrCount ? `, ${r.attrCount} блоков атрибутов` : ''}`, 'done');
         li('Сохранение подготовленного ' + fileBeingPrepared + '...', 'working');
         const deployId = newDeployId();
         const stamped = stampDeployId(r.html, deployId);
@@ -751,6 +808,61 @@ function syncHref(el, newValue) {
     }
 }
 
+function findImageLink(target) {
+    if (!target) return null;
+    if (target.tagName === 'A') return target;
+    let linkEl = target.closest ? target.closest('a') : null;
+    if (!linkEl && target.querySelector) {
+        const inner = target.querySelector('img');
+        linkEl = inner ? inner.closest('a') : null;
+    }
+    return linkEl;
+}
+
+function readLinkTarget(link, fallback) {
+    if (!link) return fallback;
+    return (link.getAttribute('target') || '').toLowerCase() === '_blank' ? '_blank' : '_self';
+}
+
+function setLinkHref(link, url, linkTarget) {
+    link.setAttribute('href', url);
+    const target = linkTarget === '_self' ? '_self' : '_blank';
+    link.setAttribute('target', target);
+    const tokens = (link.getAttribute('rel') || '').split(/\s+/).filter(Boolean)
+        .filter(t => t.toLowerCase() !== 'noopener');
+    if (target === '_blank') tokens.push('noopener');
+    const unique = [];
+    tokens.forEach(t => {
+        if (!unique.some(x => x.toLowerCase() === t.toLowerCase())) unique.push(t);
+    });
+    if (unique.length) link.setAttribute('rel', unique.join(' '));
+    else link.removeAttribute('rel');
+}
+
+function unwrapLink(link) {
+    if (!link || !link.parentNode) return;
+    const parent = link.parentNode;
+    while (link.firstChild) parent.insertBefore(link.firstChild, link);
+    parent.removeChild(link);
+}
+
+function deactivateLink(link) {
+    if (!link) return;
+    const styled = link.hasAttribute('data-link-color') || link.hasAttribute('data-keep-color');
+    ['href', 'target', 'rel', 'data-cms-link', 'data-link-color', 'data-keep-color'].forEach(a => link.removeAttribute(a));
+    if (styled) {
+        link.style.removeProperty('color');
+        link.style.removeProperty('text-decoration');
+        if (link.getAttribute('style') === '') link.removeAttribute('style');
+    }
+}
+
+function isNavLink(link) {
+    if (!link) return false;
+    if (link.matches && link.matches('.dnav__link')) return true;
+    return !!(link.closest && link.closest('.drawer__list'));
+}
+
 function findImgTargets(doc, key, path) {
     if (!doc) return [];
     if (key && /^img_\d+$/.test(key)) {
@@ -769,14 +881,13 @@ function readTextLink(key) {
     if (!d) return dflt;
     const el = d.querySelector(`[data-edit="${CSS.escape(key)}"]`);
     if (!el) return dflt;
-    const link = el.closest('a[data-cms-link]');
+    const link = el.closest ? el.closest('a') : null;
     if (!link) return dflt;
     const storedColor = link.getAttribute('data-link-color') || 'inherit';
-    const target = link.getAttribute('target') || '_blank';
     return {
         url: link.getAttribute('href') || '',
         linkColor: LINK_COLORS[storedColor] !== undefined ? storedColor : 'inherit',
-        linkTarget: target === '_self' ? '_self' : '_blank'
+        linkTarget: readLinkTarget(link, '_self')
     };
 }
 
@@ -786,80 +897,67 @@ function readImageLink(key, path) {
     if (!d) return { url: '', linkTarget: '_blank' };
     const targets = findImgTargets(d, key, path);
     if (!targets.length) return { url: '', linkTarget: '_blank' };
-    const target = targets[0];
-    let linkEl = target.tagName === 'A' ? target : (target.closest ? target.closest('a') : null);
-    if (!linkEl && target.querySelector) {
-        const inner = target.querySelector('img');
-        linkEl = inner ? inner.closest('a') : null;
-    }
+    const linkEl = findImageLink(targets[0]);
     if (!linkEl) return { url: '', linkTarget: '_blank' };
-    if (!linkEl.hasAttribute('data-cms-link')) return { url: '', linkTarget: '_blank' };
-    const href = linkEl.getAttribute('href') || '';
-    const targetAttr = linkEl.getAttribute('target') || '_blank';
-    return { url: href, linkTarget: targetAttr === '_self' ? '_self' : '_blank' };
+    return {
+        url: linkEl.getAttribute('href') || '',
+        linkTarget: readLinkTarget(linkEl, '_self')
+    };
 }
 
 function applyLinkToText(doc, el, url, keepColor, linkColor, linkTarget) {
     if (!el) return;
     let link = el.closest ? el.closest('a') : null;
-    if (url && url.trim()) {
-        url = url.trim();
+    const cleanUrl = (url || '').trim();
+    const created = !link;
+    if (cleanUrl) {
         if (!link) {
             link = doc.createElement('a');
             el.parentNode.insertBefore(link, el);
             link.appendChild(el);
         }
-        link.setAttribute('data-cms-link', '1');
-        link.setAttribute('href', url);
-        link.setAttribute('target', linkTarget === '_self' ? '_self' : '_blank');
-        if (linkTarget === '_blank') link.setAttribute('rel', 'noopener');
-        else link.removeAttribute('rel');
+        setLinkHref(link, cleanUrl, linkTarget);
+        if (created) link.setAttribute('data-cms-link', 'created');
+        else if (!link.hasAttribute('data-cms-link')) link.setAttribute('data-cms-link', '1');
         const colorKey = linkColor && LINK_COLORS[linkColor] !== undefined ? linkColor : 'inherit';
-        link.setAttribute('data-link-color', colorKey);
-        if (colorKey === 'inherit' || keepColor) {
+        if (colorKey === 'brown' || colorKey === 'lightbrown') {
+            link.style.color = LINK_COLORS[colorKey];
+            link.style.textDecoration = 'underline';
+            link.setAttribute('data-link-color', colorKey);
+            link.removeAttribute('data-keep-color');
+        } else if (link.getAttribute('data-cms-link') === 'created') {
             link.style.color = 'inherit';
             link.style.textDecoration = 'none';
+            link.setAttribute('data-link-color', 'inherit');
             if (keepColor) link.setAttribute('data-keep-color', '1');
             else link.removeAttribute('data-keep-color');
         } else {
+            const wasStyled = link.hasAttribute('data-link-color') || link.hasAttribute('data-keep-color');
+            if (wasStyled) {
+                link.style.removeProperty('color');
+                link.style.removeProperty('text-decoration');
+            }
+            link.removeAttribute('data-link-color');
             link.removeAttribute('data-keep-color');
-            link.style.color = LINK_COLORS[colorKey];
-            link.style.textDecoration = 'underline';
+            if (wasStyled && link.getAttribute('style') === '') link.removeAttribute('style');
         }
-    } else if (link && link.hasAttribute('data-cms-link')) {
-        link.parentNode.insertBefore(el, link);
-        if (link.textContent.trim() === '' && !link.querySelector('img, [data-edit], [data-img]')) {
-            link.parentNode.removeChild(link);
-        } else {
-            ['data-cms-link', 'data-keep-color', 'data-link-color', 'href', 'target', 'rel'].forEach(a => link.removeAttribute(a));
-            link.style.color = '';
-            link.style.textDecoration = '';
-        }
+    } else if (link) {
+        if (link.getAttribute('data-cms-link') === 'created' || isNavLink(link)) unwrapLink(link);
+        else deactivateLink(link);
     }
 }
 
 function applyLinkToImage(doc, target, url, linkTarget = '_blank') {
     if (!target) return;
-    const isA = target.tagName === 'A';
-    const findInner = () => {
-        if (!target.querySelector) return null;
-        const img = target.querySelector('img');
-        const a = img ? img.closest('a') : null;
-        return a && target.contains(a) ? a : null;
-    };
-    if (!url || !url.trim()) {
-        const link = isA ? target : ((target.closest && target.closest('a')) || findInner());
+    const cleanUrl = (url || '').trim();
+    let link = findImageLink(target);
+    if (!cleanUrl) {
         if (!link) return;
-        if (link === target) {
-            ['href', 'target', 'rel', 'data-cms-link'].forEach(a => link.removeAttribute(a));
-            return;
-        }
-        while (link.firstChild) link.parentNode.insertBefore(link.firstChild, link);
-        link.parentNode.removeChild(link);
+        if (link.getAttribute('data-cms-link') === 'created') unwrapLink(link);
+        else deactivateLink(link);
         return;
     }
-    url = url.trim();
-    let link = isA ? target : ((target.closest && target.closest('a')) || findInner());
+    const created = !link;
     if (!link) {
         const hasInnerA = target.querySelector && target.querySelector('a');
         const wrapNode = hasInnerA ? (target.querySelector('img') || target) : target;
@@ -867,17 +965,16 @@ function applyLinkToImage(doc, target, url, linkTarget = '_blank') {
         wrapNode.parentNode.insertBefore(link, wrapNode);
         link.appendChild(wrapNode);
     }
-    link.setAttribute('data-cms-link', '1');
-    link.setAttribute('href', url);
-    link.setAttribute('target', linkTarget === '_self' ? '_self' : '_blank');
-    if (linkTarget === '_blank') link.setAttribute('rel', 'noopener');
-    else link.removeAttribute('rel');
+    setLinkHref(link, cleanUrl, linkTarget);
+    if (created) link.setAttribute('data-cms-link', 'created');
+    else if (!link.hasAttribute('data-cms-link')) link.setAttribute('data-cms-link', '1');
 }
 
 function cleanHtmlMarks(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const beforeEdit = doc.querySelectorAll('[data-edit]').length;
     const beforeImg = doc.querySelectorAll('[data-img]').length;
+    const beforeAttrs = doc.querySelectorAll('[data-cms-attrs]').length;
     doc.querySelectorAll('[data-edit]').forEach(el => {
         const parent = el.parentNode;
         if (!parent) return;
@@ -895,8 +992,12 @@ function cleanHtmlMarks(html) {
         el.removeAttribute('data-img');
         el.removeAttribute('data-img-id');
     });
+    doc.querySelectorAll('[data-cms-attrs]').forEach(el => el.removeAttribute('data-cms-attrs'));
     doc.body.normalize();
-    return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, removedEdit: beforeEdit, removedImg: beforeImg };
+    return {
+        html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML,
+        removedEdit: beforeEdit, removedImg: beforeImg, removedAttrs: beforeAttrs
+    };
 }
 
 function processHtml(html) {
@@ -907,6 +1008,14 @@ function processHtml(html) {
         if (m) {
             const n = parseInt(m[1], 10);
             if (n > textCounter) textCounter = n;
+        }
+    });
+    let attrCounter = 0;
+    doc.querySelectorAll('[data-cms-attrs]').forEach(el => {
+        const m = (el.getAttribute('data-cms-attrs') || '').match(/^attr_(\d+)$/);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > attrCounter) attrCounter = n;
         }
     });
     const SKIP_TAGS = new Set(['script', 'style', 'title', 'meta', 'noscript', 'input', 'textarea', 'select', 'option', 'head', 'link', 'template']);
@@ -966,7 +1075,18 @@ function processHtml(html) {
         holder.setAttribute('data-img-id', imgId);
         imgCount++;
     });
-    return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, textCount, imgCount };
+
+    let attrCount = 0;
+    doc.querySelectorAll('[title], [aria-label], [placeholder], img[alt]').forEach(el => {
+        if (el.hasAttribute('data-cms-attrs')) return;
+        if (el.closest('svg, math, script, style, noscript, template')) return;
+        if (el.tagName === 'IMG' && el.closest('[data-img]')) return;
+        const names = ATTR_NAMES.filter(n => el.hasAttribute(n));
+        if (!names.length) return;
+        el.setAttribute('data-cms-attrs', 'attr_' + (++attrCounter));
+        attrCount++;
+    });
+    return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, textCount, imgCount, attrCount };
 }
 
 async function cleanMarks() {
@@ -974,14 +1094,14 @@ async function cleanMarks() {
         if (!confirm('У вас есть несохранённые правки. Они будут потеряны при очистке. Продолжить?')) return;
         pending = {}; markUnsaved();
     }
-    if (!confirm('Удалить ВСЕ метки редактирования (data-edit, data-img, data-img-id) из ' + currentFile + '?\n\nПравки текстов и ручные ссылки СОХРАНЯТСЯ.\nПосле очистки нужно снова нажать «Подготовить страницу».\n\nПродолжить?')) return;
+    if (!confirm('Удалить ВСЕ метки редактирования (data-edit, data-img, data-img-id, data-cms-attrs) из ' + currentFile + '?\n\nПравки текстов, изображений и ручные ссылки СОХРАНЯТСЯ.\nПосле очистки нужно снова нажать «Подготовить страницу».\n\nПродолжить?')) return;
     const btn = $('cleanBtn');
     btn.disabled = true;
     btn.innerHTML = '<span class="spin">⟳</span> Очищаю...';
     try {
         showStatus('Загружаю ' + currentFile + '...', 'info');
         const f = await getFile(currentFile);
-        if (!f.text.includes('data-edit="') && !f.text.includes('data-img=')) {
+        if (!f.text.includes('data-edit="') && !f.text.includes('data-img=') && !f.text.includes('data-cms-attrs=')) {
             showStatus('Меток в файле нет — очищать нечего', 'info');
             return;
         }
@@ -992,7 +1112,7 @@ async function cleanMarks() {
         showStatus('Сохраняю очищенный файл...', 'info');
         await putFile(currentFile, b64e(stamped), f.sha, `Очистка меток редактирования в ${currentFile}`);
         repoDeployId = deployId;
-        showStatus(`✓ Очищено: ${result.removedEdit} text-меток и ${result.removedImg} img-меток.`, 'success');
+        showStatus(`✓ Очищено: ${result.removedEdit} text-меток, ${result.removedImg} img-меток и ${result.removedAttrs} меток атрибутов.`, 'success');
         setTimeout(() => { showSetup(); $('setupTitle').textContent = 'Страница очищена — готова к подготовке'; }, 1500);
     } catch (e) {
         const i = interpretError(e.status, e.body);
@@ -1001,6 +1121,131 @@ async function cleanMarks() {
         btn.disabled = false;
         btn.innerHTML = '🧹 Очистить метки';
     }
+}
+
+function getSiteDoc() {
+    try { return $('siteIframe').contentDocument; } catch { return null; }
+}
+
+function getMetaFieldElement(doc, field) {
+    if (!doc || !doc.head) return null;
+    if (field.name) return doc.head.querySelector(`meta[name="${field.name}"]`);
+    if (field.property) return doc.head.querySelector(`meta[property="${field.property}"]`);
+    return null;
+}
+
+function readPageMeta(doc) {
+    const out = {};
+    META_FIELDS.forEach(field => {
+        if (field.key === 'title') {
+            const t = doc && doc.head ? doc.head.querySelector('title') : null;
+            out.title = t ? t.textContent : '';
+        } else {
+            const el = getMetaFieldElement(doc, field);
+            out[field.key] = el ? (el.getAttribute('content') || '') : '';
+        }
+    });
+    return out;
+}
+
+function applyPageMeta(doc, fields) {
+    if (!doc || !doc.head) return;
+    META_FIELDS.forEach(field => {
+        if (!Object.prototype.hasOwnProperty.call(fields, field.key)) return;
+        const value = String(fields[field.key] ?? '');
+        if (field.key === 'title') {
+            let t = doc.head.querySelector('title');
+            if (!t) { t = doc.createElement('title'); doc.head.appendChild(t); }
+            t.textContent = value;
+            return;
+        }
+        const el = getMetaFieldElement(doc, field);
+        if (value === '') {
+            if (el) el.remove();
+            return;
+        }
+        if (el) el.setAttribute('content', value);
+        else {
+            const tag = doc.createElement('meta');
+            if (field.name) tag.setAttribute('name', field.name);
+            else tag.setAttribute('property', field.property);
+            tag.setAttribute('content', value);
+            doc.head.appendChild(tag);
+        }
+    });
+}
+
+function openMetaPanel() {
+    const d = getSiteDoc();
+    if (!d || !d.head) return showStatus('Превью ещё не загружено', 'error');
+    editKind = 'meta'; editKey = 'meta';
+    openPanel('Метаданные страницы', 'title · description · Open Graph');
+    const values = readPageMeta(d);
+    editOrigMeta = values;
+    const fieldsHtml = META_FIELDS.map(field => {
+        const id = 'metaField_' + field.key.replace(/[^a-z0-9]+/gi, '_');
+        const value = values[field.key] || '';
+        const input = field.multiline
+            ? `<textarea id="${id}" data-meta-key="${esc(field.key)}" rows="3">${esc(value)}</textarea>`
+            : `<input type="text" id="${id}" data-meta-key="${esc(field.key)}" value="${esc(value)}">`;
+        return `<div class="panel-field"><label class="field-label" for="${id}">${esc(field.label)}</label>${input}</div>`;
+    }).join('');
+    $('editPanelContent').innerHTML = `
+        <div class="link-hint" style="margin-top:0;margin-bottom:12px;">Заголовок и метатеги сохранятся в &lt;head&gt; вместе с остальными правками.</div>
+        ${fieldsHtml}
+    `;
+}
+
+function describeAttrElement(el) {
+    const tag = el.tagName.toLowerCase();
+    const cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.');
+    let info = tag + (cls ? '.' + cls : '');
+    if (tag === 'input' && el.getAttribute('type')) info += `[type=${el.getAttribute('type')}]`;
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text) info += ` — «${text.slice(0, 50)}${text.length > 50 ? '…' : ''}»`;
+    return info;
+}
+
+function openAttrsPanel() {
+    const d = getSiteDoc();
+    if (!d) return showStatus('Превью ещё не загружено', 'error');
+    const els = Array.from(d.querySelectorAll('[data-cms-attrs]')).filter(el =>
+        ATTR_NAMES.some(n => el.hasAttribute(n)));
+    if (!els.length) return showStatus('На странице нет размеченных атрибутов. Нажмите «Переподготовить», чтобы добавить метки.', 'error');
+    editKind = 'attrs'; editKey = 'attrs';
+    openPanel('Атрибуты элементов', 'title · aria-label · placeholder · alt');
+    const orig = {};
+    const blocks = els.map(el => {
+        const marker = el.getAttribute('data-cms-attrs');
+        const names = ATTR_NAMES.filter(n => el.hasAttribute(n));
+        const values = {};
+        names.forEach(n => { values[n] = el.getAttribute(n) || ''; });
+        orig[marker] = values;
+        const fieldsHtml = names.map(n => {
+            const id = `attrField_${marker}_${n.replace(/[^a-z0-9]+/gi, '_')}`;
+            return `<div class="attr-field">
+                <label class="field-label" for="${id}">${esc(n)}</label>
+                <input type="text" id="${id}" data-attr-marker="${esc(marker)}" data-attr-name="${esc(n)}" value="${esc(values[n])}">
+            </div>`;
+        }).join('');
+        return `<div class="attr-block" data-attr-block="${esc(marker)}">
+            <div class="attr-head">${esc(describeAttrElement(el))}</div>
+            ${fieldsHtml}
+        </div>`;
+    }).join('');
+    editOrigAttrs = orig;
+    $('editPanelContent').innerHTML = `
+        <div class="link-hint" style="margin-top:0;margin-bottom:12px;">Атрибуты title, aria-label, placeholder и alt для элементов, у которых нет отдельной карточки изображения.</div>
+        <div class="attr-list">${blocks}</div>
+    `;
+}
+
+function applyAttrValue(el, name, value) {
+    if (!el) return;
+    const v = String(value ?? '');
+    if (name === 'alt') { el.setAttribute('alt', v); return; }
+    if (v === '') el.removeAttribute(name);
+    else el.setAttribute(name, v);
 }
 
 function openPanel(title, key) {
@@ -1048,17 +1293,249 @@ function openText(key, value) {
     setTimeout(() => ta.focus(), 100);
 }
 
+const IMAGE_MIME_BY_EXT = {
+    jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+    bmp: 'image/bmp', ico: 'image/x-icon', svg: 'image/svg+xml'
+};
+const IMAGE_ACCEPT_BY_EXT = {
+    jpg: '.jpg,.jpeg,image/jpeg', png: '.png,image/png', webp: '.webp,image/webp',
+    gif: '.gif,image/gif', bmp: '.bmp,image/bmp', ico: '.ico,image/x-icon', svg: '.svg,image/svg+xml'
+};
+
+function normalizeImageExt(ext) {
+    const e = String(ext || '').toLowerCase().replace(/^\./, '');
+    return e === 'jpeg' ? 'jpg' : e;
+}
+
+function bytesToBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    }
+    return btoa(binary);
+}
+
+function readFileBytes(file) {
+    return new Promise((resolve, reject) => {
+        const rd = new FileReader();
+        rd.onload = () => resolve(new Uint8Array(rd.result));
+        rd.onerror = () => reject(new Error('Не удалось прочитать файл'));
+        rd.readAsArrayBuffer(file);
+    });
+}
+
+function sniffImageFormat(bytes) {
+    if (!bytes || bytes.length < 4) return null;
+    const b = bytes;
+    if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpg';
+    if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 &&
+        b[4] === 0x0D && b[5] === 0x0A && b[6] === 0x1A && b[7] === 0x0A) return 'png';
+    if (b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 &&
+        (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61) return 'gif';
+    if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
+    if (b[0] === 0x42 && b[1] === 0x4D) return 'bmp';
+    if (b[0] === 0x00 && b[1] === 0x00 && b[2] === 0x01 && b[3] === 0x00) return 'ico';
+    try {
+        const head = new TextDecoder('utf-8').decode(b.subarray(0, Math.min(b.length, 8192)));
+        const stripped = head.replace(/^\uFEFF/, '')
+            .replace(/<\?xml[\s\S]*?\?>/gi, '')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+            .trimStart();
+        if (/^<svg(?:\s|>)/i.test(stripped)) return 'svg';
+    } catch {}
+    return null;
+}
+
+function loadImageDimensions(dataUrl) {
+    return new Promise((resolve, reject) => {
+        const probe = new Image();
+        probe.onload = () => {
+            const width = probe.naturalWidth || probe.width;
+            const height = probe.naturalHeight || probe.height;
+            if (width > 0 && height > 0) resolve({ width, height });
+            else reject(new Error('Не удалось определить размеры изображения'));
+        };
+        probe.onerror = () => reject(new Error('Файл повреждён или не открывается как изображение'));
+        probe.src = dataUrl;
+    });
+}
+
+function parseSvgDimensions(root) {
+    const parseLen = value => {
+        const m = String(value ?? '').trim().match(/^([0-9]*\.?[0-9]+)(?:px)?$/i);
+        return m ? parseFloat(m[1]) : null;
+    };
+    let width = parseLen(root.getAttribute('width'));
+    let height = parseLen(root.getAttribute('height'));
+    if (!(width > 0)) width = null;
+    if (!(height > 0)) height = null;
+    const parts = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const vbW = parts.length === 4 && isFinite(parts[2]) && parts[2] > 0 ? parts[2] : null;
+    const vbH = parts.length === 4 && isFinite(parts[3]) && parts[3] > 0 ? parts[3] : null;
+    const ratio = (width && height) ? width / height : ((vbW && vbH) ? vbW / vbH : null);
+    if (!width && !height && vbW && vbH) { width = vbW; height = vbH; }
+    else if (width && !height && ratio) height = width / ratio;
+    else if (height && !width && ratio) width = height * ratio;
+    return { width: width || null, height: height || null, ratio };
+}
+
+function sanitizeSvg(rawText) {
+    if (/<!ENTITY/i.test(rawText)) throw new Error('SVG с ENTITY не поддерживается');
+    const doc = new DOMParser().parseFromString(rawText, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (!root || (root.localName || '').toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+        throw new Error('SVG повреждён или не является корректным SVG-документом');
+    }
+    if (root.namespaceURI !== SVG_NS) root.setAttribute('xmlns', SVG_NS);
+    const forbidden = new Set([
+        'script', 'foreignobject', 'iframe', 'object', 'embed', 'applet', 'link', 'meta', 'base',
+        'audio', 'video', 'canvas', 'handler', 'set', 'animate', 'animatemotion', 'animatetransform',
+        'animatecolor', 'discard'
+    ]);
+    const dangerousCss = value => /expression\s*\(|javascript:|vbscript:|@import|behavior\s*:|url\s*\(\s*['"]?\s*(?:javascript:|data:text\/html)/i.test(value);
+    let removed = 0;
+    Array.from(root.querySelectorAll('*')).forEach(el => {
+        const name = (el.localName || el.tagName || '').toLowerCase();
+        if (forbidden.has(name)) {
+            removed++;
+            if (el.parentNode) el.remove();
+        }
+    });
+    const walkPis = node => {
+        Array.from(node.childNodes || []).forEach(child => {
+            if (child.nodeType === 7) {
+                removed++;
+                if (child.parentNode) child.parentNode.removeChild(child);
+            } else if (child.nodeType === 1) walkPis(child);
+        });
+    };
+    walkPis(root);
+    const all = [root, ...Array.from(root.querySelectorAll('*'))];
+    all.forEach(el => {
+        if (el !== root && !el.parentNode) return;
+        if ((el.localName || '').toLowerCase() === 'style' && dangerousCss(el.textContent || '')) {
+            removed++;
+            if (el.parentNode) el.remove();
+            return;
+        }
+        Array.from(el.attributes || []).forEach(attr => {
+            const n = (attr.name || '').toLowerCase();
+            const ln = (attr.localName || n).toLowerCase();
+            if (n.startsWith('on') || ln.startsWith('on')) {
+                el.removeAttribute(attr.name); removed++; return;
+            }
+            if (n === 'href' || n === 'xlink:href' || ln === 'href') {
+                const v = String(attr.value || '').trim();
+                const safe = v === '' || v.startsWith('#') || /^(https?:|mailto:|tel:)/i.test(v) ||
+                    /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v);
+                if (!safe) { el.removeAttribute(attr.name); removed++; }
+                return;
+            }
+            if (n === 'style' && dangerousCss(attr.value || '')) {
+                el.removeAttribute(attr.name); removed++;
+            }
+        });
+    });
+    const dims = parseSvgDimensions(root);
+    return { svg: new XMLSerializer().serializeToString(root), removed, ...dims };
+}
+
+async function prepareImageFile(file, path) {
+    const currentExt = normalizeImageExt(path.includes('.') ? path.split('.').pop() : '');
+    if (!IMAGE_MIME_BY_EXT[currentExt]) {
+        throw new Error(`Формат текущего файла .${currentExt || '?'} не поддерживается для замены`);
+    }
+    const fileExt = normalizeImageExt(file.name.includes('.') ? file.name.split('.').pop() : '');
+    if (!IMAGE_MIME_BY_EXT[fileExt]) {
+        throw new Error('Неподдерживаемое расширение файла: .' + (fileExt || 'без расширения'));
+    }
+    if (file.size > 2 * 1024 * 1024) throw new Error('Файл слишком большой (максимум 2 МБ)');
+    const bytes = await readFileBytes(file);
+    const format = sniffImageFormat(bytes);
+    if (!format) {
+        throw new Error('Не удалось распознать формат изображения (допустимы JPG, PNG, WebP, GIF, BMP, ICO, SVG)');
+    }
+    if (fileExt !== format) {
+        throw new Error(`Содержимое файла (${format.toUpperCase()}) не совпадает с расширением .${fileExt}`);
+    }
+    if (format !== currentExt) {
+        throw new Error(`Формат файла (${format.toUpperCase()}) не совпадает с текущим изображением (.${currentExt}). Замените файл только тем же форматом.`);
+    }
+    if (format === 'svg') {
+        const raw = new TextDecoder('utf-8').decode(bytes);
+        const clean = sanitizeSvg(raw);
+        return {
+            data: 'data:image/svg+xml;base64,' + b64e(clean.svg),
+            width: clean.width, height: clean.height, ratio: clean.ratio, isSvg: true,
+            note: clean.removed ? `Из SVG удалено активное/опасное содержимое: ${clean.removed}.` : '',
+            format, size: file.size, name: file.name
+        };
+    }
+    const dataUrl = `data:${IMAGE_MIME_BY_EXT[format]};base64,${bytesToBase64(bytes)}`;
+    const dims = await loadImageDimensions(dataUrl);
+    return {
+        data: dataUrl, width: dims.width, height: dims.height,
+        ratio: dims.width / dims.height, isSvg: false, note: '',
+        format, size: file.size, name: file.name
+    };
+}
+
+function stripResponsiveImageSources(img) {
+    if (!img) return;
+    img.removeAttribute('srcset');
+    const pic = img.closest ? img.closest('picture') : null;
+    if (pic) Array.from(pic.querySelectorAll('source')).forEach(s => s.remove());
+}
+
+function applyImageDimensions(img, entry) {
+    if (!img || !entry) return;
+    const w = entry.width > 0 ? Number(entry.width) : null;
+    const h = entry.height > 0 ? Number(entry.height) : null;
+    const ratio = (w && h) ? w / h : (entry.ratio > 0 ? Number(entry.ratio) : null);
+    if (!ratio) return;
+    if (entry.isSvg) {
+        const hasW = img.hasAttribute('width');
+        const hasH = img.hasAttribute('height');
+        if (!hasW && !hasH) return;
+        const oldW = parseFloat(img.getAttribute('width'));
+        const oldH = parseFloat(img.getAttribute('height'));
+        let nw = w, nh = h;
+        if (!nw || !nh) {
+            if (hasW && isFinite(oldW) && oldW > 0) { nw = oldW; nh = oldW / ratio; }
+            else if (hasH && isFinite(oldH) && oldH > 0) { nh = oldH; nw = oldH * ratio; }
+            else return;
+        }
+        img.setAttribute('width', String(Math.round(nw)));
+        img.setAttribute('height', String(Math.round(nh)));
+        return;
+    }
+    if (!w || !h) return;
+    img.setAttribute('width', String(Math.round(w)));
+    img.setAttribute('height', String(Math.round(h)));
+}
+
 function openImage(path, src, imgId) {
     editKind = 'image';
     editKey = imgId || path;
     editImagePath = path;
     pendingImg = null;
+    imagePickGen++;
     openPanel('Замена изображения', path);
     const imgLinkData = readImageLink(editKey, path);
-    editOrigImg = imgLinkData;
+    const previewDoc = getSiteDoc();
+    const previewTargets = previewDoc ? findImgTargets(previewDoc, editKey, path) : [];
+    const previewTarget = previewTargets.length ? previewTargets[0] : null;
+    const previewImg = previewTarget ? (previewTarget.tagName === 'IMG' ? previewTarget : previewTarget.querySelector('img')) : null;
+    const origAlt = previewImg ? (previewImg.getAttribute('alt') || '') : '';
+    const origTitle = previewImg ? (previewImg.getAttribute('title') || '') : '';
+    editOrigImg = { ...imgLinkData, alt: origAlt, title: origTitle };
 
-    const currentExt = (path.split('.').pop() || '').toLowerCase();
+    const currentExt = normalizeImageExt(path.includes('.') ? path.split('.').pop() : '');
     const extDisplay = currentExt ? `<code style="background:#2a2a2a;padding:2px 6px;border-radius:3px;font-size:11px;">.${esc(currentExt)}</code>` : '';
+    const accept = IMAGE_ACCEPT_BY_EXT[currentExt] || 'image/*';
+    const allowedFormatsText = currentExt ? currentExt.toUpperCase().replace('JPG', 'JPG/JPEG') : 'не определён';
 
     $('editPanelContent').innerHTML = `
         <div style="margin-bottom: 16px;">
@@ -1067,10 +1544,19 @@ function openImage(path, src, imgId) {
         </div>
         <label class="file-upload">
             ↑
-            <div class="upload-text"><strong>Выберите новое изображение</strong><br><small>Поддерживаются: JPG, PNG, WebP, GIF, SVG. Максимум 2 МБ. Файл заменит <code style="background:#2a2a2a;padding:1px 5px;border-radius:3px;">${esc(path)}</code>.</small></div>
-            <input type="file" id="imageFileInput" accept="image/*">
+            <div class="upload-text"><strong>Выберите новое изображение</strong><br><small>Формат: ${esc(allowedFormatsText)} — только такой же, как у текущего файла. Максимум 2 МБ. Файл заменит <code style="background:#2a2a2a;padding:1px 5px;border-radius:3px;">${esc(path)}</code>.</small></div>
+            <input type="file" id="imageFileInput" accept="${esc(accept)}">
         </label>
         <div id="imagePreview" style="margin-top: 12px;"></div>
+        <div class="panel-field">
+            <label class="field-label" for="imgAlt">ALT — описание изображения</label>
+            <input type="text" id="imgAlt" value="${esc(origAlt)}" autocomplete="off">
+            <div class="link-hint">Для декоративного изображения можно оставить пустым.</div>
+        </div>
+        <div class="panel-field">
+            <label class="field-label" for="imgTitle">TITLE — подсказка при наведении</label>
+            <input type="text" id="imgTitle" value="${esc(origTitle)}" autocomplete="off">
+        </div>
         <div class="link-section">
             <label class="field-label" for="imgLink"><span style="color:#F40009;">🔗</span> Ссылка при клике на фото (необязательно)</label>
             <input type="url" id="imgLink" placeholder="https://..." autocomplete="off">
@@ -1089,40 +1575,27 @@ function openImage(path, src, imgId) {
     const r = document.querySelector(`input[name="imgLinkTarget"][value="${imgLinkData.linkTarget}"]`) || document.querySelector('input[name="imgLinkTarget"][value="_blank"]');
     if (r) r.checked = true;
 
-    const IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/bmp', 'image/x-icon'];
-
-    $('imageFileInput').addEventListener('change', e => {
-        const file = e.target.files[0];
+    $('imageFileInput').addEventListener('change', async e => {
+        const input = e.target;
+        const file = input.files[0];
         if (!file) return;
-
-        if (!IMAGE_TYPES.includes(file.type) && !file.type.startsWith('image/')) {
-            e.target.value = '';
-            return showStatus('Файл должен быть изображением (JPG, PNG, WebP, GIF, SVG)', 'error');
+        const gen = ++imagePickGen;
+        pendingImg = null;
+        $('imagePreview').innerHTML = '<div style="color:#888;font-size:13px;">Проверка файла...</div>';
+        try {
+            const entry = await prepareImageFile(file, path);
+            if (gen !== imagePickGen || editKind !== 'image') return;
+            pendingImg = entry;
+            const dims = entry.width && entry.height ? ` · ${Math.round(entry.width)}×${Math.round(entry.height)}` : '';
+            const note = entry.note ? `<div style="color:#fbbf24;font-size:12px;margin-top:4px;">${esc(entry.note)}</div>` : '';
+            $('imagePreview').innerHTML = `<div style="color: #00cc66; font-size: 13px;">✓ Файл: <strong>${esc(file.name)}</strong> (${(file.size / 1024).toFixed(0)} КБ${dims}) — готов к загрузке</div>${note}`;
+        } catch (err) {
+            if (gen !== imagePickGen) return;
+            pendingImg = null;
+            input.value = '';
+            $('imagePreview').innerHTML = '';
+            showStatus(err.message || 'Ошибка выбора изображения', 'error');
         }
-
-        if (file.size > 2 * 1024 * 1024) {
-            e.target.value = '';
-            return showStatus('Файл слишком большой (максимум 2 МБ)', 'error');
-        }
-
-        const fileExt = (file.name.split('.').pop() || '').toLowerCase();
-        const ALLOWED_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp', 'ico'];
-        if (!ALLOWED_EXTS.includes(fileExt)) {
-            e.target.value = '';
-            return showStatus('Неподдерживаемое расширение файла: .' + fileExt, 'error');
-        }
-
-        if ((currentExt === 'svg') !== (fileExt === 'svg')) {
-            e.target.value = '';
-            return showStatus('SVG заменяется только на SVG, растровое фото — только на растровое (JPG/PNG/WebP)', 'error');
-        }
-
-        const rd = new FileReader();
-        rd.onload = ev => {
-            pendingImg = ev.target.result;
-            $('imagePreview').innerHTML = `<div style="color: #00cc66; font-size: 13px;">✓ Файл: <strong>${esc(file.name)}</strong> (${(file.size / 1024).toFixed(0)} КБ) — готов к загрузке</div>`;
-        };
-        rd.readAsDataURL(file);
     });
 }
 
@@ -1151,41 +1624,111 @@ function applyEdit() {
             if (el) {
                 el.textContent = keepWs(el.textContent, v);
                 if (linkChanged) applyLinkToText(d, el, linkUrl, keepColor, linkColor, linkTarget);
-                if (!linkUrl) syncHref(el, v);
+                if (!linkChanged) syncHref(el, v);
             }
         }
         showStatus((linkUrl ? 'Изменения и ссылка применены.' : 'Изменения применены.') + ' Сохраните в GitHub.');
     } else if (editKind === 'image') {
+        const imgAlt = $('imgAlt').value;
+        const imgTitle = $('imgTitle').value;
         const imgLinkUrl = $('imgLink').value.trim();
         if (!validLinkUrl(imgLinkUrl)) return showStatus('Недопустимая ссылка (разрешены http, https, tel, mailto, #)', 'error');
         const imgTargetEl = document.querySelector('input[name="imgLinkTarget"]:checked');
         const imgLinkTarget = imgTargetEl ? imgTargetEl.value : '_blank';
-        const o = editOrigImg || { url: '', linkTarget: '_blank' };
+        const o = editOrigImg || { url: '', linkTarget: '_blank', alt: '', title: '' };
         const prev = pending['i:' + editKey];
         const changed = imgLinkUrl !== o.url || (!!imgLinkUrl && imgLinkTarget !== o.linkTarget);
         const linkChanged = changed || !!(prev && prev.linkChanged);
-        const data = pendingImg || (prev && prev.data) || null;
-        if (!data && !linkChanged) return showStatus('Выберите файл или измените ссылку', 'error');
+        const altChanged = imgAlt !== (o.alt ?? '') || !!(prev && prev.altChanged);
+        const titleChanged = imgTitle !== (o.title ?? '') || !!(prev && prev.titleChanged);
+        const prevFile = prev && prev.data ? {
+            data: prev.data, width: prev.width, height: prev.height, ratio: prev.ratio, isSvg: !!prev.isSvg
+        } : null;
+        const fileEntry = pendingImg || prevFile;
+        if (!fileEntry && !linkChanged && !altChanged && !titleChanged) {
+            return showStatus('Выберите файл или измените ссылку/атрибуты', 'error');
+        }
         const path = editImagePath || editKey;
-        pending['i:' + editKey] = { type: 'image', data, path, key: editKey, link: imgLinkUrl, linkTarget: imgLinkTarget, linkChanged };
+        pending['i:' + editKey] = {
+            type: 'image', data: fileEntry ? fileEntry.data : null, path, key: editKey,
+            width: fileEntry ? fileEntry.width : null,
+            height: fileEntry ? fileEntry.height : null,
+            ratio: fileEntry ? fileEntry.ratio : null,
+            isSvg: !!(fileEntry && fileEntry.isSvg),
+            link: imgLinkUrl, linkTarget: imgLinkTarget, linkChanged,
+            alt: imgAlt, title: imgTitle, altChanged, titleChanged
+        };
         if (d) {
             findImgTargets(d, editKey, path).forEach(target => {
-                if (pendingImg) {
-                    const img = target.tagName === 'IMG' ? target : target.querySelector('img');
-                    if (img) {
-                        img.removeAttribute('srcset');
-                        const pic = img.closest('picture');
-                        if (pic) pic.querySelectorAll('source').forEach(s => s.removeAttribute('srcset'));
-                        img.src = pendingImg;
-                    }
+                const img = target.tagName === 'IMG' ? target : target.querySelector('img');
+                if (img && pendingImg) {
+                    stripResponsiveImageSources(img);
+                    img.src = pendingImg.data;
+                    applyImageDimensions(img, pendingImg);
+                }
+                if (img && altChanged) img.setAttribute('alt', imgAlt);
+                if (img && titleChanged) {
+                    if (imgTitle === '') img.removeAttribute('title');
+                    else img.setAttribute('title', imgTitle);
                 }
                 if (linkChanged) applyLinkToImage(d, target, imgLinkUrl, imgLinkTarget);
             });
         }
-        if (pendingImg && changed && imgLinkUrl) showStatus('Фото и ссылка применены.');
-        else if (changed && imgLinkUrl) showStatus('Ссылка на фото применена.');
-        else if (pendingImg) showStatus('Фото изменено.');
-        else showStatus('Ссылка с фото убрана.');
+        showStatus('Изменения применены. Сохраните в GitHub.');
+    } else if (editKind === 'meta') {
+        const fields = {};
+        Array.from(document.querySelectorAll('#editPanelContent [data-meta-key]')).forEach(inp => {
+            fields[inp.getAttribute('data-meta-key')] = inp.value;
+        });
+        const o = editOrigMeta || {};
+        const prev = pending['meta'];
+        const changed = {};
+        let any = false;
+        META_FIELDS.forEach(field => {
+            const isChanged = String(fields[field.key] ?? '') !== String(o[field.key] ?? '') ||
+                !!(prev && prev.changed && prev.changed[field.key]);
+            if (isChanged) { changed[field.key] = true; any = true; }
+        });
+        if (!any) return showStatus('Вы не изменили метаданные', 'error');
+        pending['meta'] = { type: 'meta', fields, changed };
+        if (d) {
+            const applyFields = {};
+            Object.keys(changed).forEach(key => { if (changed[key]) applyFields[key] = fields[key] ?? ''; });
+            applyPageMeta(d, applyFields);
+        }
+        showStatus('Метаданные применены. Сохраните в GitHub.');
+    } else if (editKind === 'attrs') {
+        const byMarker = {};
+        Array.from(document.querySelectorAll('#editPanelContent [data-attr-name]')).forEach(inp => {
+            const marker = inp.getAttribute('data-attr-marker');
+            const name = inp.getAttribute('data-attr-name');
+            if (!byMarker[marker]) byMarker[marker] = {};
+            byMarker[marker][name] = inp.value;
+        });
+        const o = editOrigAttrs || {};
+        let appliedAny = false;
+        Object.keys(byMarker).forEach(marker => {
+            const prev = pending['a:' + marker];
+            const origVals = o[marker] || {};
+            const values = byMarker[marker];
+            const changes = {};
+            let any = false;
+            ATTR_NAMES.forEach(name => {
+                if (!(name in values)) return;
+                const isChanged = String(values[name] ?? '') !== String(origVals[name] ?? '') ||
+                    !!(prev && prev.changes && prev.changes[name]);
+                if (isChanged) { changes[name] = true; any = true; }
+            });
+            if (!any) return;
+            pending['a:' + marker] = { type: 'attrs', marker, values, changes };
+            appliedAny = true;
+            if (d) {
+                const el = d.querySelector(`[data-cms-attrs="${CSS.escape(marker)}"]`);
+                if (el) ATTR_NAMES.forEach(name => { if (changes[name]) applyAttrValue(el, name, values[name]); });
+            }
+        });
+        if (!appliedAny) return showStatus('Вы не изменили атрибуты', 'error');
+        showStatus('Атрибуты применены. Сохраните в GitHub.');
     }
     markUnsaved();
     closePanel();
@@ -1193,7 +1736,8 @@ function applyEdit() {
 
 function closePanel() {
     $('editPanel').classList.remove('active');
-    editKind = editKey = editImagePath = pendingImg = editOrigText = editOrigImg = null;
+    editKind = editKey = editImagePath = pendingImg = editOrigText = editOrigImg = editOrigMeta = editOrigAttrs = null;
+    imagePickGen++;
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch {} }
     lastFocus = null;
 }
@@ -1206,24 +1750,51 @@ async function saveAll() {
     btn.innerHTML = '<span class="spin">⟳</span> Сохранение...';
     const done = [], failed = [];
     try {
+        const ref = await getBranchHead();
+        const f = await getFile(currentFile, ref.sha);
+        const doc = new DOMParser().parseFromString(f.text, 'text/html');
+        const files = [];
         const texts = keys.filter(k => pending[k].type === 'text');
         const images = keys.filter(k => pending[k].type === 'image');
-        const imagesWithData = images.filter(k => pending[k].data);
-        const imagesWithLinks = images.filter(k => pending[k].linkChanged);
+        const attrKeys = keys.filter(k => pending[k].type === 'attrs');
 
-        for (const k of imagesWithData) {
-            const { path, data } = pending[k];
-            try {
-                await putFile(path, data.split(',')[1], await getSha(path), `Обновление изображения ${path}`);
-                if (!done.includes(k)) done.push(k);
-            } catch (e) {
-                console.error('[saveAll:image]', k, e.status, e.body, e);
-                if (!failed.includes(k)) failed.push(k);
+        for (const k of images) {
+            const p = pending[k];
+            const targets = findImgTargets(doc, p.key || k.slice(2), p.path);
+            const targetImgs = targets.map(t => t.tagName === 'IMG' ? t : t.querySelector('img')).filter(Boolean);
+            const hasData = !!p.data;
+            const hasMeta = !!(p.linkChanged || p.altChanged || p.titleChanged);
+            if (!hasData && !hasMeta) { if (!failed.includes(k)) failed.push(k); continue; }
+            const metaNeedsTarget = hasMeta && (!targets.length || ((p.altChanged || p.titleChanged) && !targetImgs.length));
+            if (metaNeedsTarget) { if (!failed.includes(k)) failed.push(k); continue; }
+            let ok = false;
+            if (hasData) {
+                const payload = p.data.includes(',') ? p.data.split(',')[1] : '';
+                if (!payload) { if (!failed.includes(k)) failed.push(k); continue; }
+                files.push({ path: p.path, contentB64: payload });
+                targetImgs.forEach(img => {
+                    stripResponsiveImageSources(img);
+                    applyImageDimensions(img, p);
+                });
+                ok = true;
             }
+            if (hasMeta) {
+                if (targetImgs.length && (p.altChanged || p.titleChanged)) {
+                    targetImgs.forEach(img => {
+                        if (p.altChanged) img.setAttribute('alt', p.alt || '');
+                        if (p.titleChanged) {
+                            if ((p.title || '') === '') img.removeAttribute('title');
+                            else img.setAttribute('title', p.title);
+                        }
+                    });
+                }
+                if (p.linkChanged) {
+                    targets.forEach(t => applyLinkToImage(doc, t, p.link || '', p.linkTarget || '_blank'));
+                }
+                ok = true;
+            }
+            if (ok && !done.includes(k)) done.push(k);
         }
-
-        const f = await getFile(currentFile);
-        const doc = new DOMParser().parseFromString(f.text, 'text/html');
 
         for (const k of texts) {
             const p = pending[k];
@@ -1231,29 +1802,53 @@ async function saveAll() {
             if (!el) { if (!failed.includes(k)) failed.push(k); continue; }
             el.textContent = keepWs(el.textContent, p.value);
             if (p.linkChanged) applyLinkToText(doc, el, p.link || '', p.keepColor || false, p.linkColor || 'inherit', p.linkTarget || '_blank');
-            if (!p.link) syncHref(el, p.value);
+            if (!p.linkChanged) syncHref(el, p.value);
             if (!done.includes(k)) done.push(k);
         }
 
-        for (const k of imagesWithLinks) {
-            const { path, link, key, linkTarget } = pending[k];
-            const targets = findImgTargets(doc, key || k.slice(2), path);
-            if (targets.length) {
-                targets.forEach(t => applyLinkToImage(doc, t, link, linkTarget || '_blank'));
-                if (!done.includes(k)) done.push(k);
-            } else if (!failed.includes(k)) failed.push(k);
+        if (pending['meta']) {
+            const p = pending['meta'];
+            const fields = {};
+            Object.keys(p.changed || {}).forEach(key => {
+                if (p.changed[key]) fields[key] = p.fields ? p.fields[key] : '';
+            });
+            if (Object.keys(fields).length) {
+                applyPageMeta(doc, fields);
+                if (!done.includes('meta')) done.push('meta');
+            } else if (!failed.includes('meta')) failed.push('meta');
+        }
+
+        for (const k of attrKeys) {
+            const p = pending[k];
+            const marker = p.marker || k.slice(2);
+            const el = doc.querySelector(`[data-cms-attrs="${CSS.escape(marker)}"]`);
+            if (!el) { if (!failed.includes(k)) failed.push(k); continue; }
+            let applied = false;
+            Object.keys(p.changes || {}).forEach(name => {
+                if (!p.changes[name]) return;
+                applyAttrValue(el, name, p.values ? p.values[name] : '');
+                applied = true;
+            });
+            if (applied) { if (!done.includes(k)) done.push(k); }
+            else if (!failed.includes(k)) failed.push(k);
+        }
+
+        const successful = done.filter(k => !failed.includes(k));
+        if (!successful.length) {
+            showStatus('Не удалось применить изменения. Проверьте разметку и повторите.', 'error');
+            return;
         }
 
         const deployId = newDeployId();
         const stamped = stampDeployId('<!DOCTYPE html>\n' + doc.documentElement.outerHTML, deployId);
-        await putFile(currentFile, b64e(stamped), f.sha, `Редактирование ${currentFile}`);
+        files.push({ path: currentFile, contentB64: b64e(stamped) });
+        await commitFiles(ref, files, `Редактирование ${currentFile}`);
         repoDeployId = deployId;
 
-        done.filter(k => !failed.includes(k)).forEach(k => delete pending[k]);
+        successful.forEach(k => delete pending[k]);
         markUnsaved();
         if (failed.length) {
-            const successCount = done.filter(k => !failed.includes(k)).length;
-            showStatus(`Сохранено: ${successCount}. Не сохранено: ${failed.length} (см. консоль).`, 'error');
+            showStatus(`Сохранено: ${successful.length}. Не сохранено: ${failed.length} (см. консоль).`, 'error');
         } else {
             showStatus('Сохранено! Ждём деплой хостинга...', 'success');
             setDeployBadge('pending', '<span class="spin">⟳</span> Деплой...');
@@ -1282,6 +1877,8 @@ async function resetSite() {
 $('checkBtn').addEventListener('click', checkToken);
 $('checkBtn2').addEventListener('click', checkToken);
 $('reloadBtn').addEventListener('click', reloadPreview);
+$('metaBtn').addEventListener('click', openMetaPanel);
+$('attrsBtn').addEventListener('click', openAttrsPanel);
 $('cleanBtn').addEventListener('click', cleanMarks);
 $('resetBtn').addEventListener('click', resetSite);
 $('saveBtn').addEventListener('click', saveAll);

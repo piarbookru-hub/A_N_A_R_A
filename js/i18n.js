@@ -323,20 +323,27 @@
     if (privacy) privacy.setAttribute('href', data.privacy);
   }
 
+  function setQuoteText(text) {
+    if (!aq || !aq.it) return;
+    var holder = aq.it.querySelector('[data-edit]');
+    if (holder) holder.textContent = text;
+    else aq.it.textContent = text;
+  }
+
   function applyQuote(lang) {
     if (!aq) return;
     if (lang === 'fr') {
-      aq.it.textContent = FR_QUOTE;
+      setQuoteText(FR_QUOTE);
       aq.it.style.display = '';
       aq.ru.style.display = 'none';
       if (aq.sig2) aq.sig2.style.display = 'none';
     } else if (lang === 'it') {
-      aq.it.textContent = aq.itOriginal;
+      setQuoteText(aq.itOriginal);
       aq.it.style.display = '';
       aq.ru.style.display = 'none';
       if (aq.sig2) aq.sig2.style.display = 'none';
     } else {
-      aq.it.textContent = aq.itOriginal;
+      setQuoteText(aq.itOriginal);
       aq.it.style.display = '';
       aq.ru.style.display = '';
       if (aq.sig2) aq.sig2.style.display = '';

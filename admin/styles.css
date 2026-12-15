@@ -97,6 +97,18 @@ button:focus-visible, a:focus-visible { outline: 2px solid #F40009; outline-offs
 .link-section input[type="url"] { width: 100%; padding: 10px 12px; background: #0f0f0f; border: 1px solid #333; border-radius: 6px; color: #fff; font: inherit; font-size: 13px; }
 .link-hint { font-size: 11px; color: #666; margin-top: 6px; }
 
+.panel-field { margin-top: 12px; }
+.panel-field > .field-label { display: block; font-size: 12px; color: #aaa; margin-bottom: 6px; font-weight: 500; }
+.panel-field input[type="text"], .panel-field input[type="url"], .panel-field textarea { width: 100%; padding: 10px 12px; background: #0f0f0f; border: 1px solid #333; border-radius: 6px; color: #fff; font: inherit; font-size: 13px; }
+.panel-field textarea { min-height: 68px; resize: vertical; }
+
+.attr-list { display: flex; flex-direction: column; gap: 12px; }
+.attr-block { background: #151515; border: 1px solid #2a2a2a; border-radius: 8px; padding: 12px; }
+.attr-head { font-family: 'Courier New', monospace; font-size: 11px; color: #c9a961; margin-bottom: 8px; word-break: break-word; }
+.attr-field { margin-top: 8px; }
+.attr-field .field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; }
+.attr-field input { width: 100%; padding: 9px 10px; background: #0f0f0f; border: 1px solid #333; border-radius: 6px; color: #fff; font: inherit; font-size: 13px; }
+
 .link-option { margin-top: 12px; }
 .link-option > .field-label { margin-bottom: 8px; display: block; font-size: 12px; color: #aaa; font-weight: 500; }
 .option-group { display: flex; flex-wrap: wrap; gap: 8px; }
