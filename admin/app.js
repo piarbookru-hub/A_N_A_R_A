@@ -751,6 +751,61 @@ function syncHref(el, newValue) {
     }
 }
 
+function findImageLink(target) {
+    if (!target) return null;
+    if (target.tagName === 'A') return target;
+    let linkEl = target.closest ? target.closest('a') : null;
+    if (!linkEl && target.querySelector) {
+        const inner = target.querySelector('img');
+        linkEl = inner ? inner.closest('a') : null;
+    }
+    return linkEl;
+}
+
+function readLinkTarget(link, fallback) {
+    if (!link) return fallback;
+    return (link.getAttribute('target') || '').toLowerCase() === '_blank' ? '_blank' : '_self';
+}
+
+function setLinkHref(link, url, linkTarget) {
+    link.setAttribute('href', url);
+    const target = linkTarget === '_self' ? '_self' : '_blank';
+    link.setAttribute('target', target);
+    const tokens = (link.getAttribute('rel') || '').split(/\s+/).filter(Boolean)
+        .filter(t => t.toLowerCase() !== 'noopener');
+    if (target === '_blank') tokens.push('noopener');
+    const unique = [];
+    tokens.forEach(t => {
+        if (!unique.some(x => x.toLowerCase() === t.toLowerCase())) unique.push(t);
+    });
+    if (unique.length) link.setAttribute('rel', unique.join(' '));
+    else link.removeAttribute('rel');
+}
+
+function unwrapLink(link) {
+    if (!link || !link.parentNode) return;
+    const parent = link.parentNode;
+    while (link.firstChild) parent.insertBefore(link.firstChild, link);
+    parent.removeChild(link);
+}
+
+function deactivateLink(link) {
+    if (!link) return;
+    const styled = link.hasAttribute('data-link-color') || link.hasAttribute('data-keep-color');
+    ['href', 'target', 'rel', 'data-cms-link', 'data-link-color', 'data-keep-color'].forEach(a => link.removeAttribute(a));
+    if (styled) {
+        link.style.removeProperty('color');
+        link.style.removeProperty('text-decoration');
+        if (link.getAttribute('style') === '') link.removeAttribute('style');
+    }
+}
+
+function isNavLink(link) {
+    if (!link) return false;
+    if (link.matches && link.matches('.dnav__link')) return true;
+    return !!(link.closest && link.closest('.drawer__list'));
+}
+
 function findImgTargets(doc, key, path) {
     if (!doc) return [];
     if (key && /^img_\d+$/.test(key)) {
@@ -769,14 +824,13 @@ function readTextLink(key) {
     if (!d) return dflt;
     const el = d.querySelector(`[data-edit="${CSS.escape(key)}"]`);
     if (!el) return dflt;
-    const link = el.closest('a[data-cms-link]');
+    const link = el.closest ? el.closest('a') : null;
     if (!link) return dflt;
     const storedColor = link.getAttribute('data-link-color') || 'inherit';
-    const target = link.getAttribute('target') || '_blank';
     return {
         url: link.getAttribute('href') || '',
         linkColor: LINK_COLORS[storedColor] !== undefined ? storedColor : 'inherit',
-        linkTarget: target === '_self' ? '_self' : '_blank'
+        linkTarget: readLinkTarget(link, '_self')
     };
 }
 
@@ -786,80 +840,67 @@ function readImageLink(key, path) {
     if (!d) return { url: '', linkTarget: '_blank' };
     const targets = findImgTargets(d, key, path);
     if (!targets.length) return { url: '', linkTarget: '_blank' };
-    const target = targets[0];
-    let linkEl = target.tagName === 'A' ? target : (target.closest ? target.closest('a') : null);
-    if (!linkEl && target.querySelector) {
-        const inner = target.querySelector('img');
-        linkEl = inner ? inner.closest('a') : null;
-    }
+    const linkEl = findImageLink(targets[0]);
     if (!linkEl) return { url: '', linkTarget: '_blank' };
-    if (!linkEl.hasAttribute('data-cms-link')) return { url: '', linkTarget: '_blank' };
-    const href = linkEl.getAttribute('href') || '';
-    const targetAttr = linkEl.getAttribute('target') || '_blank';
-    return { url: href, linkTarget: targetAttr === '_self' ? '_self' : '_blank' };
+    return {
+        url: linkEl.getAttribute('href') || '',
+        linkTarget: readLinkTarget(linkEl, '_self')
+    };
 }
 
 function applyLinkToText(doc, el, url, keepColor, linkColor, linkTarget) {
     if (!el) return;
     let link = el.closest ? el.closest('a') : null;
-    if (url && url.trim()) {
-        url = url.trim();
+    const cleanUrl = (url || '').trim();
+    const created = !link;
+    if (cleanUrl) {
         if (!link) {
             link = doc.createElement('a');
             el.parentNode.insertBefore(link, el);
             link.appendChild(el);
         }
-        link.setAttribute('data-cms-link', '1');
-        link.setAttribute('href', url);
-        link.setAttribute('target', linkTarget === '_self' ? '_self' : '_blank');
-        if (linkTarget === '_blank') link.setAttribute('rel', 'noopener');
-        else link.removeAttribute('rel');
+        setLinkHref(link, cleanUrl, linkTarget);
+        if (created) link.setAttribute('data-cms-link', 'created');
+        else if (!link.hasAttribute('data-cms-link')) link.setAttribute('data-cms-link', '1');
         const colorKey = linkColor && LINK_COLORS[linkColor] !== undefined ? linkColor : 'inherit';
-        link.setAttribute('data-link-color', colorKey);
-        if (colorKey === 'inherit' || keepColor) {
+        if (colorKey === 'brown' || colorKey === 'lightbrown') {
+            link.style.color = LINK_COLORS[colorKey];
+            link.style.textDecoration = 'underline';
+            link.setAttribute('data-link-color', colorKey);
+            link.removeAttribute('data-keep-color');
+        } else if (link.getAttribute('data-cms-link') === 'created') {
             link.style.color = 'inherit';
             link.style.textDecoration = 'none';
+            link.setAttribute('data-link-color', 'inherit');
             if (keepColor) link.setAttribute('data-keep-color', '1');
             else link.removeAttribute('data-keep-color');
         } else {
+            const wasStyled = link.hasAttribute('data-link-color') || link.hasAttribute('data-keep-color');
+            if (wasStyled) {
+                link.style.removeProperty('color');
+                link.style.removeProperty('text-decoration');
+            }
+            link.removeAttribute('data-link-color');
             link.removeAttribute('data-keep-color');
-            link.style.color = LINK_COLORS[colorKey];
-            link.style.textDecoration = 'underline';
+            if (wasStyled && link.getAttribute('style') === '') link.removeAttribute('style');
         }
-    } else if (link && link.hasAttribute('data-cms-link')) {
-        link.parentNode.insertBefore(el, link);
-        if (link.textContent.trim() === '' && !link.querySelector('img, [data-edit], [data-img]')) {
-            link.parentNode.removeChild(link);
-        } else {
-            ['data-cms-link', 'data-keep-color', 'data-link-color', 'href', 'target', 'rel'].forEach(a => link.removeAttribute(a));
-            link.style.color = '';
-            link.style.textDecoration = '';
-        }
+    } else if (link) {
+        if (link.getAttribute('data-cms-link') === 'created' || isNavLink(link)) unwrapLink(link);
+        else deactivateLink(link);
     }
 }
 
 function applyLinkToImage(doc, target, url, linkTarget = '_blank') {
     if (!target) return;
-    const isA = target.tagName === 'A';
-    const findInner = () => {
-        if (!target.querySelector) return null;
-        const img = target.querySelector('img');
-        const a = img ? img.closest('a') : null;
-        return a && target.contains(a) ? a : null;
-    };
-    if (!url || !url.trim()) {
-        const link = isA ? target : ((target.closest && target.closest('a')) || findInner());
+    const cleanUrl = (url || '').trim();
+    let link = findImageLink(target);
+    if (!cleanUrl) {
         if (!link) return;
-        if (link === target) {
-            ['href', 'target', 'rel', 'data-cms-link'].forEach(a => link.removeAttribute(a));
-            return;
-        }
-        while (link.firstChild) link.parentNode.insertBefore(link.firstChild, link);
-        link.parentNode.removeChild(link);
+        if (link.getAttribute('data-cms-link') === 'created') unwrapLink(link);
+        else deactivateLink(link);
         return;
     }
-    url = url.trim();
-    let link = isA ? target : ((target.closest && target.closest('a')) || findInner());
+    const created = !link;
     if (!link) {
         const hasInnerA = target.querySelector && target.querySelector('a');
         const wrapNode = hasInnerA ? (target.querySelector('img') || target) : target;
@@ -867,11 +908,9 @@ function applyLinkToImage(doc, target, url, linkTarget = '_blank') {
         wrapNode.parentNode.insertBefore(link, wrapNode);
         link.appendChild(wrapNode);
     }
-    link.setAttribute('data-cms-link', '1');
-    link.setAttribute('href', url);
-    link.setAttribute('target', linkTarget === '_self' ? '_self' : '_blank');
-    if (linkTarget === '_blank') link.setAttribute('rel', 'noopener');
-    else link.removeAttribute('rel');
+    setLinkHref(link, cleanUrl, linkTarget);
+    if (created) link.setAttribute('data-cms-link', 'created');
+    else if (!link.hasAttribute('data-cms-link')) link.setAttribute('data-cms-link', '1');
 }
 
 function cleanHtmlMarks(html) {
@@ -1151,7 +1190,7 @@ function applyEdit() {
             if (el) {
                 el.textContent = keepWs(el.textContent, v);
                 if (linkChanged) applyLinkToText(d, el, linkUrl, keepColor, linkColor, linkTarget);
-                if (!linkUrl) syncHref(el, v);
+                if (!linkChanged) syncHref(el, v);
             }
         }
         showStatus((linkUrl ? 'Изменения и ссылка применены.' : 'Изменения применены.') + ' Сохраните в GitHub.');
@@ -1231,7 +1270,7 @@ async function saveAll() {
             if (!el) { if (!failed.includes(k)) failed.push(k); continue; }
             el.textContent = keepWs(el.textContent, p.value);
             if (p.linkChanged) applyLinkToText(doc, el, p.link || '', p.keepColor || false, p.linkColor || 'inherit', p.linkTarget || '_blank');
-            if (!p.link) syncHref(el, p.value);
+            if (!p.linkChanged) syncHref(el, p.value);
             if (!done.includes(k)) done.push(k);
         }
 
