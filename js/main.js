@@ -441,5 +441,6 @@
   }
   document.addEventListener('DOMContentLoaded', function () {
     initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep(); initRing();
+    if (window.AnaraI18n) window.AnaraI18n.apply();
   });
 })();
