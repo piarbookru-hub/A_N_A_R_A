@@ -707,6 +707,7 @@ function hookIframe() {
         .character__media, .character__bg { pointer-events: auto !important; }
         .character__in { pointer-events: none !important; }
         .character__in [data-edit] { pointer-events: auto !important; }
+        .media__link::after { pointer-events: none !important; }
     `;
     d.head.appendChild(st);
 
