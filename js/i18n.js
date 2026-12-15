@@ -17,7 +17,8 @@
       ogTitle: 'AnArA — couture-ателье | Индивидуальные платья',
       ogDesc: 'AnArA — couture-ателье Анары Кастеевой: индивидуальные платья, премиальные ткани Италии и Франции, ручной пошив.',
       ogAlt: 'AnArA — couture-ателье Анары Кастеевой',
-      locale: 'ru_RU'
+      locale: 'ru_RU',
+      privacy: 'privacy_policy_ru/'
     },
     it: {
       title: 'AnArA — Atelier Couture | Abiti su misura in pregiati tessuti italiani e francesi | Ordini online',
@@ -25,7 +26,8 @@
       ogTitle: 'AnArA — Atelier Couture | Abiti su misura',
       ogDesc: 'AnArA — atelier couture di Anara Kasteeva: abiti su misura, tessuti pregiati italiani e francesi, confezione artigianale.',
       ogAlt: 'AnArA — Atelier Couture di Anara Kasteeva',
-      locale: 'it_IT'
+      locale: 'it_IT',
+      privacy: 'privacy_policy_it/'
     },
     fr: {
       title: 'AnArA — Atelier Couture | Robes sur mesure en tissus italiens et français | Commande en ligne',
@@ -33,7 +35,8 @@
       ogTitle: 'AnArA — Atelier Couture | Robes sur mesure',
       ogDesc: 'AnArA — atelier couture d’Anara Kasteeva : robes sur mesure, tissus précieux italiens et français, confection artisanale.',
       ogAlt: 'AnArA — Atelier Couture d’Anara Kasteeva',
-      locale: 'fr_FR'
+      locale: 'fr_FR',
+      privacy: 'privacy_policy_fr/'
     }
   };
 
@@ -232,6 +235,14 @@
 
   function detectLang() {
     try {
+      var m = location.search.match(/[?&]lang=(ru|it|fr)(?:&|$)/i);
+      if (m) {
+        var queryLang = m[1].toLowerCase();
+        saveLang(queryLang);
+        return queryLang;
+      }
+    } catch (e) {}
+    try {
       var saved = localStorage.getItem(STORAGE_KEY);
       if (saved && LANGS.indexOf(saved) !== -1) return saved;
     } catch (e) {}
@@ -308,6 +319,8 @@
     meta('meta[property="og:description"]', 'content', data.ogDesc);
     meta('meta[property="og:locale"]', 'content', data.locale);
     meta('meta[property="og:image:alt"]', 'content', data.ogAlt);
+    var privacy = document.querySelector('.footer__copy a');
+    if (privacy) privacy.setAttribute('href', data.privacy);
   }
 
   function applyQuote(lang) {
