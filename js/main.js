@@ -59,20 +59,38 @@
   /* ---------- Галереи: перетаскивание мышью ---------- */
   function initGalleries() {
     $$('.gal__track').forEach(function (tr) {
-      var down = false, moved = false, x0 = 0, s0 = 0;
+      var down = false, moved = false, x0 = 0, s0 = 0, pointerId = null;
+      function endDrag() {
+        if (!down) return;
+        down = false;
+        pointerId = null;
+        if (moved) setTimeout(function () { tr.classList.remove('is-drag'); }, 0);
+      }
       tr.addEventListener('pointerdown', function (e) {
         if (e.pointerType !== 'mouse' || e.button !== 0) return;
-        down = true; moved = false; x0 = e.clientX; s0 = tr.scrollLeft;
+        down = true; moved = false; x0 = e.clientX; s0 = tr.scrollLeft; pointerId = e.pointerId;
       });
       window.addEventListener('pointermove', function (e) {
         if (!down) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
         var dx = e.clientX - x0;
-        if (!moved && Math.abs(dx) > 5) { moved = true; tr.classList.add('is-drag'); }
-        if (moved) tr.scrollLeft = s0 - dx;
+        if (!moved && Math.abs(dx) > 5) {
+          moved = true;
+          tr.classList.add('is-drag');
+          try { tr.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        if (moved) {
+          tr.scrollLeft = s0 - dx;
+          if (e.cancelable) e.preventDefault();
+        }
       });
-      window.addEventListener('pointerup', function () {
-        if (!down) return; down = false;
-        if (moved) setTimeout(function () { tr.classList.remove('is-drag'); }, 0);
+      window.addEventListener('pointerup', function (e) {
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+        endDrag();
+      });
+      window.addEventListener('pointercancel', function (e) {
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+        endDrag();
       });
       tr.addEventListener('keydown', function (e) {
         if (e.key === 'ArrowRight') tr.scrollBy({ left: 300, behavior: 'smooth' });
@@ -102,7 +120,7 @@
         prev.disabled = tr.scrollLeft <= 1;
         next.disabled = tr.scrollLeft >= max - 1;
       }
-      function go(d) { tr.scrollLeft += d; sync(); }
+      function go(d) { tr.scrollBy({ left: d, behavior: 'smooth' }); }
       prev.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); go(-step()); });
       next.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); go(step()); });
       tr.addEventListener('scroll', sync, { passive: true });
@@ -113,7 +131,7 @@
 
   /* ---------- Лайтбокс ---------- */
   function initLightbox() {
-    var tracks = $$('.gal__track, .colg__grid, .ring__stage').filter(function (tr) { return !tr.closest('.colg--fx'); }); if (!tracks.length) return;
+    var tracks = $$('.gal__track, .colg__grid').filter(function (tr) { return !tr.closest('.colg--fx'); }); if (!tracks.length) return;
     var ico = function (d) { return '<svg viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; };
     var lb = document.createElement('div');
     lb.className = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Просмотр фото');
@@ -320,127 +338,8 @@
   }
 
 
-  /* ---------- Summer Dream: круговая карусель ---------- */
-  function initRing() {
-    var ring = document.querySelector('.gal--ring .ring');
-    if (!ring) return;
-    var stage = $('.ring__stage', ring);
-    if (!stage) return;
-    var items = $$('.ring__item', stage);
-    if (!items.length) return;
-    var n = items.length, step = 360 / n, radius = 600, theta = 0, vel = 0, target = 0, last = 0, raf = null;
-    var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    var dragId = null, dragStartX = 0, dragStartTheta = 0, dragPrevTheta = 0, dragPrevT = 0, dragVel = 0, dragMoved = false, suppressClick = false, suppressTimer = null;
-
-    function apply() {
-      stage.style.transform = 'translateZ(' + (-radius).toFixed(1) + 'px) rotateY(' + theta.toFixed(3) + 'deg)';
-    }
-    function layout() {
-      var w = items[0].offsetWidth || 270;
-      radius = (w * 0.98) / (2 * Math.sin(Math.PI / n));
-      for (var i = 0; i < n; i++) {
-        items[i].style.transform = 'rotateY(' + (i * step).toFixed(3) + 'deg) translateZ(' + radius.toFixed(1) + 'px)';
-      }
-      apply();
-    }
-    function tick(now) {
-      if (!last) { last = now; raf = requestAnimationFrame(tick); return; }
-      var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      vel += (target - vel) * Math.min(1, dt * (target === 0 ? 14 : 6));
-      if (Math.abs(vel) > 0.02 || Math.abs(target) > 0.02) {
-        theta += vel * dt; apply(); raf = requestAnimationFrame(tick);
-      } else { vel = 0; raf = null; }
-    }
-    function kick() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
-
-    function releaseDrag(e) {
-      if (dragId === null || (e && e.pointerId !== dragId)) return;
-      var id = dragId;
-      dragId = null;
-      try { if (ring.hasPointerCapture && ring.hasPointerCapture(id)) ring.releasePointerCapture(id); } catch (err) {}
-      if (dragMoved) {
-        suppressClick = true;
-        stage.classList.add('is-drag');
-        clearTimeout(suppressTimer);
-        suppressTimer = setTimeout(function () { suppressClick = false; stage.classList.remove('is-drag'); }, 120);
-        if (!reduced) {
-          target = 0;
-          vel = Math.max(-1400, Math.min(1400, dragVel * 3));
-          kick();
-        }
-      }
-      dragMoved = false;
-      dragVel = 0;
-    }
-    ring.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' || e.isPrimary === false || (e.button && e.button !== 0)) return;
-      dragId = e.pointerId;
-      dragStartX = e.clientX;
-      dragStartTheta = theta;
-      dragPrevTheta = theta;
-      dragPrevT = performance.now();
-      dragVel = 0;
-      dragMoved = false;
-      target = 0;
-      vel = 0;
-      if (raf) { cancelAnimationFrame(raf); raf = null; }
-      try { ring.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    ring.addEventListener('pointermove', function (e) {
-      if (dragId === null || e.pointerId !== dragId) return;
-      var dx = e.clientX - dragStartX;
-      if (!dragMoved && Math.abs(dx) > 6) { dragMoved = true; stage.classList.add('is-drag'); }
-      if (!dragMoved) return;
-      theta = dragStartTheta + dx * 0.65;
-      var now = performance.now(), dt = (now - dragPrevT) / 1000;
-      if (dt > 0) {
-        var inst = (theta - dragPrevTheta) / dt;
-        dragVel = dragVel * 0.6 + inst * 0.4;
-        dragPrevTheta = theta;
-        dragPrevT = now;
-      }
-      apply();
-      if (e.cancelable) e.preventDefault();
-    }, { passive: false });
-    ring.addEventListener('pointerup', releaseDrag);
-    ring.addEventListener('pointercancel', function (e) {
-      if (dragId === null || e.pointerId !== dragId) return;
-      dragId = null;
-      dragMoved = false;
-      dragVel = 0;
-      stage.classList.remove('is-drag');
-    });
-    ring.addEventListener('click', function (e) {
-      if (!suppressClick) return;
-      e.preventDefault();
-      e.stopPropagation();
-      suppressClick = false;
-      clearTimeout(suppressTimer);
-      stage.classList.remove('is-drag');
-    }, true);
-
-    ring.addEventListener('pointermove', function (e) {
-      if (reduced || (e.pointerType && e.pointerType !== 'mouse')) return;
-      var r = ring.getBoundingClientRect();
-      var t = ((e.clientX - r.left) / r.width) * 2 - 1;
-      t = Math.max(-1, Math.min(1, t));
-      var dead = 0.14, edge = 0.72;
-      target = Math.abs(t) < dead ? 0 : ((t - (t > 0 ? dead : -dead)) / (1 - dead)) * edge * 120;
-      kick();
-    }, { passive: true });
-    ring.addEventListener('pointerleave', function () { target = 0; kick(); });
-    ring.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        theta += (e.key === 'ArrowRight' ? 1 : -1) * step;
-        apply();
-      }
-    });
-    window.addEventListener('resize', layout);
-    layout();
-  }
   document.addEventListener('DOMContentLoaded', function () {
-    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep(); initRing();
+    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep();
     if (window.AnaraI18n) window.AnaraI18n.apply();
   });
 })();

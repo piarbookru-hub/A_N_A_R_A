@@ -180,7 +180,7 @@
     'Социальные сети': { it: 'Social network', fr: 'Réseaux sociaux' },
     'Навигация по сайту': { it: 'Navigazione del sito', fr: 'Navigation du site' },
     'Наверх — Anara Bayanova': { it: 'Torna su — Anara Bayanova', fr: 'Retour en haut — Anara Bayanova' },
-    'Галерея коллекции Summer Dream — круговая карусель': { it: 'Galleria della collezione Summer Dream — carosello circolare', fr: 'Galerie de la collection Summer Dream — carrousel circulaire' },
+    'Галерея коллекции Summer Dream': { it: 'Galleria della collezione Summer Dream', fr: 'Galerie de la collection Summer Dream' },
     'Галерея тканей — часть 1': { it: 'Galleria di tessuti — parte 1', fr: 'Galerie de tissus — partie 1' },
     'Галерея тканей — часть 2': { it: 'Galleria di tessuti — parte 2', fr: 'Galerie de tissus — partie 2' },
     'Галерея клиентов': { it: 'Galleria dei clienti', fr: 'Galerie des clients' },
