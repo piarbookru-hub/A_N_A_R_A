@@ -1307,10 +1307,8 @@ const IMAGE_MIME_BY_EXT = {
     jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
     bmp: 'image/bmp', ico: 'image/x-icon', svg: 'image/svg+xml'
 };
-const IMAGE_ACCEPT_BY_EXT = {
-    jpg: '.jpg,.jpeg,image/jpeg', png: '.png,image/png', webp: '.webp,image/webp',
-    gif: '.gif,image/gif', bmp: '.bmp,image/bmp', ico: '.ico,image/x-icon', svg: '.svg,image/svg+xml'
-};
+const IMAGE_SUPPORTED_LABEL = 'JPG/JPEG, PNG, WebP, GIF, BMP, ICO, SVG';
+const IMAGE_ACCEPT_ALL = '.jpg,.jpeg,.png,.webp,.gif,.bmp,.ico,.svg,image/jpeg,image/png,image/webp,image/gif,image/bmp,image/x-icon,image/svg+xml';
 
 function normalizeImageExt(ext) {
     const e = String(ext || '').toLowerCase().replace(/^\./, '');
@@ -1452,27 +1450,45 @@ function sanitizeSvg(rawText) {
     return { svg: new XMLSerializer().serializeToString(root), removed, ...dims };
 }
 
-async function prepareImageFile(file, path) {
-    const currentExt = normalizeImageExt(path.includes('.') ? path.split('.').pop() : '');
-    if (!IMAGE_MIME_BY_EXT[currentExt]) {
-        throw new Error(`Формат текущего файла .${currentExt || '?'} не поддерживается для замены`);
+function makeImageSlug(name) {
+    const slug = String(name || '').replace(/\.[^.]+$/, '').toLowerCase()
+        .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    return slug || 'image';
+}
+
+function randomImageToken() {
+    try {
+        const bytes = new Uint8Array(4);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+        return Math.random().toString(16).slice(2, 10).padEnd(8, '0');
     }
+}
+
+function buildNewImagePath(originalName, format) {
+    const now = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+    return `images/${makeImageSlug(originalName)}-${stamp}-${randomImageToken()}.${format}`;
+}
+
+async function prepareImageFile(file, path) {
     const fileExt = normalizeImageExt(file.name.includes('.') ? file.name.split('.').pop() : '');
     if (!IMAGE_MIME_BY_EXT[fileExt]) {
-        throw new Error('Неподдерживаемое расширение файла: .' + (fileExt || 'без расширения'));
+        throw new Error(`Неподдерживаемое расширение файла: .${fileExt || 'без расширения'}. Допустимы: ${IMAGE_SUPPORTED_LABEL}`);
     }
     if (file.size > 2 * 1024 * 1024) throw new Error('Файл слишком большой (максимум 2 МБ)');
     const bytes = await readFileBytes(file);
     const format = sniffImageFormat(bytes);
-    if (!format) {
-        throw new Error('Не удалось распознать формат изображения (допустимы JPG, PNG, WebP, GIF, BMP, ICO, SVG)');
+    if (!format || !IMAGE_MIME_BY_EXT[format]) {
+        throw new Error(`Не удалось распознать формат изображения. Допустимы: ${IMAGE_SUPPORTED_LABEL}`);
     }
     if (fileExt !== format) {
         throw new Error(`Содержимое файла (${format.toUpperCase()}) не совпадает с расширением .${fileExt}`);
     }
-    if (format !== currentExt) {
-        throw new Error(`Формат файла (${format.toUpperCase()}) не совпадает с текущим изображением (.${currentExt}). Замените файл только тем же форматом.`);
-    }
+    const newPath = buildNewImagePath(file.name, format);
     if (format === 'svg') {
         const raw = new TextDecoder('utf-8').decode(bytes);
         const clean = sanitizeSvg(raw);
@@ -1480,7 +1496,7 @@ async function prepareImageFile(file, path) {
             data: 'data:image/svg+xml;base64,' + b64e(clean.svg),
             width: clean.width, height: clean.height, ratio: clean.ratio, isSvg: true,
             note: clean.removed ? `Из SVG удалено активное/опасное содержимое: ${clean.removed}.` : '',
-            format, size: file.size, name: file.name
+            format, size: file.size, name: file.name, path: newPath
         };
     }
     const dataUrl = `data:${IMAGE_MIME_BY_EXT[format]};base64,${bytesToBase64(bytes)}`;
@@ -1488,7 +1504,7 @@ async function prepareImageFile(file, path) {
     return {
         data: dataUrl, width: dims.width, height: dims.height,
         ratio: dims.width / dims.height, isSvg: false, note: '',
-        format, size: file.size, name: file.name
+        format, size: file.size, name: file.name, path: newPath
     };
 }
 
@@ -1544,8 +1560,7 @@ function openImage(path, src, imgId) {
 
     const currentExt = normalizeImageExt(path.includes('.') ? path.split('.').pop() : '');
     const extDisplay = currentExt ? `<code style="background:#2a2a2a;padding:2px 6px;border-radius:3px;font-size:11px;">.${esc(currentExt)}</code>` : '';
-    const accept = IMAGE_ACCEPT_BY_EXT[currentExt] || 'image/*';
-    const allowedFormatsText = currentExt ? currentExt.toUpperCase().replace('JPG', 'JPG/JPEG') : 'не определён';
+    const accept = IMAGE_ACCEPT_ALL;
 
     $('editPanelContent').innerHTML = `
         <div style="margin-bottom: 16px;">
@@ -1554,7 +1569,7 @@ function openImage(path, src, imgId) {
         </div>
         <label class="file-upload">
             ↑
-            <div class="upload-text"><strong>Выберите новое изображение</strong><br><small>Формат: ${esc(allowedFormatsText)} — только такой же, как у текущего файла. Максимум 2 МБ. Файл заменит <code style="background:#2a2a2a;padding:1px 5px;border-radius:3px;">${esc(path)}</code>.</small></div>
+            <div class="upload-text"><strong>Выберите новое изображение</strong><br><small>Поддерживаются: ${esc(IMAGE_SUPPORTED_LABEL)}. Максимум 2 МБ. Файл будет сохранён под новым именем, ссылка в этом месте обновится автоматически. Текущий файл: <code style="background:#2a2a2a;padding:1px 5px;border-radius:3px;">${esc(path)}</code>.</small></div>
             <input type="file" id="imageFileInput" accept="${esc(accept)}">
         </label>
         <div id="imagePreview" style="margin-top: 12px;"></div>
@@ -1598,7 +1613,8 @@ function openImage(path, src, imgId) {
             pendingImg = entry;
             const dims = entry.width && entry.height ? ` · ${Math.round(entry.width)}×${Math.round(entry.height)}` : '';
             const note = entry.note ? `<div style="color:#fbbf24;font-size:12px;margin-top:4px;">${esc(entry.note)}</div>` : '';
-            $('imagePreview').innerHTML = `<div style="color: #00cc66; font-size: 13px;">✓ Файл: <strong>${esc(file.name)}</strong> (${(file.size / 1024).toFixed(0)} КБ${dims}) — готов к загрузке</div>${note}`;
+            const newName = entry.path ? `<div style="color:#aaa;font-size:12px;margin-top:4px;">Новое имя: <code>${esc(entry.path)}</code></div>` : '';
+            $('imagePreview').innerHTML = `<div style="color: #00cc66; font-size: 13px;">✓ Файл: <strong>${esc(file.name)}</strong> (${(file.size / 1024).toFixed(0)} КБ${dims}) — готов к загрузке</div>${newName}${note}`;
         } catch (err) {
             if (gen !== imagePickGen) return;
             pendingImg = null;
@@ -1652,15 +1668,18 @@ function applyEdit() {
         const altChanged = imgAlt !== (o.alt ?? '') || !!(prev && prev.altChanged);
         const titleChanged = imgTitle !== (o.title ?? '') || !!(prev && prev.titleChanged);
         const prevFile = prev && prev.data ? {
-            data: prev.data, width: prev.width, height: prev.height, ratio: prev.ratio, isSvg: !!prev.isSvg
+            data: prev.data, width: prev.width, height: prev.height, ratio: prev.ratio, isSvg: !!prev.isSvg,
+            path: prev.newPath || prev.path
         } : null;
         const fileEntry = pendingImg || prevFile;
         if (!fileEntry && !linkChanged && !altChanged && !titleChanged) {
             return showStatus('Выберите файл или измените ссылку/атрибуты', 'error');
         }
-        const path = editImagePath || editKey;
+        const oldPath = (prev && (prev.oldPath || prev.path)) || editImagePath || editKey;
+        const newPath = fileEntry ? fileEntry.path : null;
         pending['i:' + editKey] = {
-            type: 'image', data: fileEntry ? fileEntry.data : null, path, key: editKey,
+            type: 'image', data: fileEntry ? fileEntry.data : null,
+            oldPath, newPath, key: editKey,
             width: fileEntry ? fileEntry.width : null,
             height: fileEntry ? fileEntry.height : null,
             ratio: fileEntry ? fileEntry.ratio : null,
@@ -1669,8 +1688,10 @@ function applyEdit() {
             alt: imgAlt, title: imgTitle, altChanged, titleChanged
         };
         if (d) {
-            findImgTargets(d, editKey, path).forEach(target => {
+            const lookupPath = editImagePath || oldPath;
+            findImgTargets(d, editKey, lookupPath).forEach(target => {
                 const img = target.tagName === 'IMG' ? target : target.querySelector('img');
+                if (fileEntry && newPath) target.setAttribute('data-img', newPath);
                 if (img && pendingImg) {
                     stripResponsiveImageSources(img);
                     img.src = pendingImg.data;
@@ -1770,19 +1791,23 @@ async function saveAll() {
 
         for (const k of images) {
             const p = pending[k];
-            const targets = findImgTargets(doc, p.key || k.slice(2), p.path);
+            const oldPath = p.oldPath || p.path || '';
+            const targets = findImgTargets(doc, p.key || k.slice(2), oldPath);
             const targetImgs = targets.map(t => t.tagName === 'IMG' ? t : t.querySelector('img')).filter(Boolean);
             const hasData = !!p.data;
             const hasMeta = !!(p.linkChanged || p.altChanged || p.titleChanged);
             if (!hasData && !hasMeta) { if (!failed.includes(k)) failed.push(k); continue; }
-            const metaNeedsTarget = hasMeta && (!targets.length || ((p.altChanged || p.titleChanged) && !targetImgs.length));
-            if (metaNeedsTarget) { if (!failed.includes(k)) failed.push(k); continue; }
+            if (!targets.length) { if (!failed.includes(k)) failed.push(k); continue; }
+            if ((hasData || p.altChanged || p.titleChanged) && !targetImgs.length) { if (!failed.includes(k)) failed.push(k); continue; }
             let ok = false;
             if (hasData) {
+                const newPath = p.newPath;
                 const payload = p.data.includes(',') ? p.data.split(',')[1] : '';
-                if (!payload) { if (!failed.includes(k)) failed.push(k); continue; }
-                files.push({ path: p.path, contentB64: payload });
+                if (!newPath || !payload) { if (!failed.includes(k)) failed.push(k); continue; }
+                files.push({ path: newPath, contentB64: payload });
+                targets.forEach(t => t.setAttribute('data-img', newPath));
                 targetImgs.forEach(img => {
+                    img.setAttribute('src', newPath);
                     stripResponsiveImageSources(img);
                     applyImageDimensions(img, p);
                 });
