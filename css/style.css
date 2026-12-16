@@ -252,7 +252,6 @@
 .about__left{position:relative;z-index:1;min-width:0}
 .about__visual{position:relative;margin:0;line-height:0}
 .about__banner{display:block;width:100%;height:auto}
-.about__flower{position:absolute;left:77.3%;top:64.8%;width:9.5%;height:auto;transform:rotate(68deg);pointer-events:none}
 .about__bio{position:relative;z-index:1;min-width:0;font-family:var(--font);font-weight:400;font-size:clamp(15px,1.17vw,16.8px);line-height:1.196;color:#1a1a1a;text-align:left;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word}
 .about__bio > p{margin:0 0 1.196em}
 .about__bio > p:last-of-type{margin-bottom:0}
@@ -271,7 +270,6 @@
   .about__visual{order:1}
   .about__bio{order:2;margin-top:34px}
   .about__career{order:3;margin-top:40px}
-  .about__flower{left:90.6%;top:95.4%;width:17.3%}
   .about__shape{left:-13.5%;top:clamp(96px,28vw,140px);width:111%;max-width:none}
 }
 @media screen and (max-width:640px){
