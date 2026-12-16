@@ -569,3 +569,6 @@ main > section:not(.character){background-color:transparent!important}
   .mnav__right .soc{display:none}
   .mnav__burger-m{order:3;margin-left:10px}
 }
+
+/* «Статьи и интервью»: растянутая ссылка на всю карточку, включая фото */
+.media__text{position:static}
