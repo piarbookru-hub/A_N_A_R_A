@@ -361,7 +361,7 @@ footer.footer{margin-top:var(--sp)!important;padding:var(--sp) 20px!important}
 .strip__text::before{margin-bottom:var(--sp)!important}
 .strip__text::after{margin-top:var(--sp)!important}
 .about__in{padding-top:0!important;padding-bottom:0!important;column-gap:var(--sp)!important}
-.about__bio > p{margin-bottom:var(--sp)!important}
+.about__bio > p{margin-bottom:var(--bio-gap,var(--sp))!important}
 .about__bio > p:last-of-type{margin-bottom:0!important}
 .about__bio .aq{margin-top:var(--sp)!important}
 .about__bio .aq__orn{margin-bottom:var(--sp)!important}

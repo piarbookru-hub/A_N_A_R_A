@@ -338,8 +338,44 @@
   }
 
 
+  /* ---------- О дизайнере: выравнивание низа колонок за счёт отступа между абзацами ---------- */
+  function initAboutAlign() {
+    var bio = $('.about__bio'), left = $('.about__left');
+    if (!bio || !left) return;
+    var ps = $$(':scope > p', bio);
+    if (ps.length < 2) return;
+    var timer = 0;
+    var MIN_GAP = 12;
+    function align() {
+      if (window.innerWidth <= 960) { bio.style.removeProperty('--bio-gap'); return; }
+      var gap = parseFloat(getComputedStyle(ps[0]).marginBottom) || 0;
+      var diff = bio.getBoundingClientRect().height - left.getBoundingClientRect().height;
+      if (Math.abs(diff) < 0.5) return;
+      var base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp')) || 40;
+      var next = gap - diff / (ps.length - 1);
+      if (next < MIN_GAP) next = base;
+      if (next > base) next = base;
+      if (Math.abs(next - gap) < 0.25) return;
+      bio.style.setProperty('--bio-gap', next.toFixed(2) + 'px');
+    }
+    function schedule() {
+      if (timer) return;
+      timer = setTimeout(function () { timer = 0; align(); }, 0);
+    }
+    window.addEventListener('resize', schedule);
+    if ('ResizeObserver' in window) {
+      var ro = new ResizeObserver(schedule);
+      ro.observe(left); ro.observe(bio);
+    }
+    if ('MutationObserver' in window) {
+      new MutationObserver(schedule).observe(bio, { childList: true, characterData: true, subtree: true });
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+    schedule();
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
-    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep();
+    initCookie(); initDesktopNav(); initDrawer(); initGalleries(); initGalNav(); initLightbox(); initDemoLightbox(); initAppear(); initGallerySweep(); initAboutAlign();
     if (window.AnaraI18n) window.AnaraI18n.apply();
   });
 })();
